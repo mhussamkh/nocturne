@@ -1,7 +1,8 @@
-import type { Command, Emblem, PlayerView } from '../../shared/types';
+import type { Command, Emblem, Params, PlayerView } from '../../shared/types';
 
 export type ConnStatus = 'connecting' | 'live' | 'reconnecting' | 'closed';
-export type SendResult = { ok: true } | { ok: false; error: string };
+/** `error` is a message key; the UI translates it. */
+export type SendResult = { ok: true } | { ok: false; error: string; params?: Params };
 
 export interface Profile {
   name: string;

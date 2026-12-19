@@ -56,11 +56,24 @@ export interface Player {
   joinedAt: number;
 }
 
+// ── Translatable messages ───────────────────────────────────
+// The engine never writes prose. It emits a key plus parameters, and each
+// client renders it in its own language (see src/i18n). Conventions:
+//   params.role / params.r2 hold a Role id; arrays are rendered as lists.
+export type Param = string | number | string[];
+export type Params = Record<string, Param>;
+export interface Msg {
+  key: string;
+  params?: Params;
+}
+
 export interface ChatMessage {
   id: string;
   channel: ChatChannel;
   from: string; // player id, or '' for the narrator
-  text: string;
+  text?: string; // what a human typed
+  key?: string; // narrator and bot lines
+  params?: Params;
   at: number;
 }
 
@@ -69,18 +82,28 @@ export interface LogEntry {
   id: string;
   round: number;
   kind: LogKind;
-  text: string;
+  key: string;
+  params?: Params;
+  text?: string; // games saved before translation support
   at: number;
   subject?: string;
 }
 
 export type TimelineKind = 'wolf' | 'seer' | 'doctor' | 'witch' | 'vote' | 'hunter' | 'death' | 'save';
+export interface VoteTally {
+  target: string | null; // a name, or null for "skip"
+  voters: string[];
+}
+
 export interface TimelineEntry {
   id: string;
   round: number;
   phase: 'night' | 'day';
   kind: TimelineKind;
-  text: string;
+  key: string;
+  params?: Params;
+  tally?: VoteTally[];
+  text?: string; // games saved before translation support
 }
 
 export type DeathCause = 'wolves' | 'poison' | 'vote' | 'hunter';
@@ -91,8 +114,8 @@ export interface Death {
 
 export interface Announcement {
   kind: 'dawn' | 'verdict' | 'hunter';
-  title: string;
-  lines: string[];
+  title: string; // message key
+  lines: Msg[];
   deaths: Death[];
 }
 
@@ -179,7 +202,7 @@ export interface GameState {
   mentions: Mention[];
 
   botPlans: Record<string, BotPlan>;
-  botReplies: { botId: string; at: number; text: string }[];
+  botReplies: { botId: string; at: number; key: string; params: Params }[];
 
   seq: number;
   version: number;
@@ -189,8 +212,8 @@ export interface GameState {
 export type Command =
   | { type: 'updateProfile'; name: string; emblem: Emblem }
   | { type: 'updateSettings'; settings: Partial<Settings> }
-  | { type: 'addBot' }
-  | { type: 'fillBots'; total: number }
+  | { type: 'addBot'; lang?: 'en' | 'ar' }
+  | { type: 'fillBots'; total: number; lang?: 'en' | 'ar' }
   | { type: 'kick'; playerId: string }
   | { type: 'start' }
   | { type: 'ready' }
@@ -203,6 +226,7 @@ export type Command =
   | { type: 'vote'; target: string }
   | { type: 'hunterShot'; target: string | null }
   | { type: 'chat'; channel: ChatChannel; text: string }
+  | { type: 'botChat'; channel: ChatChannel; key: string; params?: Params } // bots only
   | { type: 'playAgain' };
 
 // ── What one client is allowed to see ───────────────────────

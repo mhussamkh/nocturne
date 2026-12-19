@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { Command, PlayerView } from '../../shared/types';
+import type { Command, Params, PlayerView } from '../../shared/types';
+import { t as tx, translateMsg, useLang, type Lang } from '../i18n';
 import { LocalTransport } from '../net/local';
 import { SocketTransport, savedOnlineSession } from '../net/socket';
 import type { ConnStatus, Profile, SendResult, Transport } from '../net/transport';
@@ -10,11 +11,11 @@ interface GameStore {
   view: PlayerView | null;
   status: ConnStatus | 'idle';
   busy: boolean;
-  error: string | null;
+  error: { key: string; params?: Params } | null;
   /** serverNow - Date.now() at the last view, so timers agree across devices. */
   offset: number;
-  playSolo(profile: Profile): void;
-  hostOnline(profile: Profile): Promise<void>;
+  playSolo(profile: Profile, lang?: Lang): void;
+  hostOnline(profile: Profile, lang?: Lang): Promise<void>;
   joinOnline(code: string, profile: Profile): Promise<void>;
   resume(): Promise<boolean>;
   leave(): void;
@@ -32,7 +33,7 @@ export const useGame = create<GameStore>((set, get) => {
       t.onStatus((status) => {
         set({ status });
         if (status === 'closed') {
-          useUI.getState().toast('Your seat could not be recovered.', 'danger');
+          useUI.getState().toast(tx('err.seatLost'), 'danger');
           set({ transport: null, view: null, status: 'idle' });
         }
       }),
@@ -45,7 +46,7 @@ export const useGame = create<GameStore>((set, get) => {
     try {
       attach(await fn());
     } catch (e) {
-      set({ busy: false, error: (e as Error).message });
+      set({ busy: false, error: { key: (e as Error).message } });
     }
   };
 
@@ -56,7 +57,7 @@ export const useGame = create<GameStore>((set, get) => {
     busy: false,
     error: null,
     offset: 0,
-    playSolo: (profile) => attach(LocalTransport.create(profile)),
+    playSolo: (profile, lang) => attach(LocalTransport.create(profile, lang)),
     hostOnline: (profile) => run(() => SocketTransport.create(profile)),
     joinOnline: (code, profile) => run(() => SocketTransport.join(code, profile)),
     async resume() {
@@ -83,10 +84,10 @@ export const useGame = create<GameStore>((set, get) => {
       set({ transport: null, view: null, status: 'idle' });
     },
     async send(cmd) {
-      const t = get().transport;
-      if (!t) return { ok: false, error: 'Not connected.' };
-      const r = await t.send(cmd);
-      if (!r.ok) useUI.getState().toast(r.error, 'danger');
+      const tr = get().transport;
+      if (!tr) return { ok: false, error: 'err.notConnected' };
+      const r = await tr.send(cmd);
+      if (!r.ok) useUI.getState().toast(translateMsg(useLang.getState().lang, { key: r.error, params: r.params }), 'danger');
       return r;
     },
     clearError: () => set({ error: null }),

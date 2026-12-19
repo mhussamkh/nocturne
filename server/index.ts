@@ -126,7 +126,7 @@ io.on('connection', (socket) => {
 
   socket.on('join', (p: { code?: unknown; name?: unknown; emblem?: unknown }, ack) => {
     const room = rooms.get(String(p?.code ?? '').toUpperCase());
-    if (!room) return ack?.({ ok: false, error: 'No table with that code.' });
+    if (!room) return ack?.({ ok: false, error: 'err.noTable' });
     const id = pid();
     const err = room.host.join(id, asName(p?.name) || 'Stranger', asEmblem(p?.emblem));
     if (err) return ack?.({ ok: false, error: err });
@@ -141,11 +141,11 @@ io.on('connection', (socket) => {
     const room = rooms.get(String(p?.code ?? '').toUpperCase());
     const id = room?.tokens.get(String(p?.token ?? ''));
     if (!room || !id || !room.host.state.players.some((x) => x.id === id)) {
-      return ack?.({ ok: false, error: 'That game has ended or your seat is gone.' });
+      return ack?.({ ok: false, error: 'err.seatGone' });
     }
     // A seat can only be reclaimed by the Google account that took it.
     if (AUTH_ENABLED && room.owners.get(id) !== ownerOf(socket)) {
-      return ack?.({ ok: false, error: 'That seat belongs to another account.' });
+      return ack?.({ ok: false, error: 'err.seatOther' });
     }
     bind(room, socket, id);
     ack?.({ ok: true, code: room.host.state.code, token: String(p.token), playerId: id });
@@ -153,7 +153,7 @@ io.on('connection', (socket) => {
 
   socket.on('cmd', (cmd: Command, ack) => {
     const room = rooms.get(socket.data.code);
-    if (!room || !socket.data.playerId || !cmd || typeof cmd !== 'object') return ack?.({ ok: false, error: 'Not seated.' });
+    if (!room || !socket.data.playerId || !cmd || typeof cmd !== 'object') return ack?.({ ok: false, error: 'err.notSeated' });
     ack?.(room.host.dispatch(socket.data.playerId, cmd));
   });
 

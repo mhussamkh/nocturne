@@ -4,7 +4,6 @@ import {
   Sunrise, Trophy, Users, Volume2, VolumeX, WifiOff,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { ROLES, roman } from '../../shared/roles';
 import type { Phase, PlayerView } from '../../shared/types';
 import { ActionPanel } from '../components/game/ActionPanel';
 import { ChatPanel } from '../components/game/ChatPanel';
@@ -12,8 +11,9 @@ import { Announcement, GameOver, RoleReveal } from '../components/game/Overlays'
 import { PlayerTable } from '../components/game/PlayerTable';
 import { RoleCard } from '../components/game/RoleCard';
 import { LogPanel, NotesAndLog, NotesPanel } from '../components/game/Sidebar';
-import { RoleIcon, Sigil } from '../components/icons/Icons';
-import { Button, Modal, TimerRing, Toggle } from '../components/ui/primitives';
+import { Sigil } from '../components/icons/Icons';
+import { Button, Modal, Segmented, TimerRing, Toggle } from '../components/ui/primitives';
+import { LANGS, useT, type Key } from '../i18n';
 import { useAction } from '../lib/actions';
 import { useMe } from '../lib/auth';
 import { sounds, unlockAudio } from '../lib/sound';
@@ -21,24 +21,19 @@ import { useGame } from '../store/game';
 import { useNotes } from '../store/notes';
 import { useUI, type Tab } from '../store/ui';
 
-const PHASE_META: Record<Phase, { icon: typeof Moon; label: (r: number) => string }> = {
-  lobby: { icon: Users, label: () => 'Lobby' },
-  reveal: { icon: Sparkles, label: () => 'The deal' },
-  night: { icon: Moon, label: (r) => `Night ${roman(r)}` },
-  dawn: { icon: Sunrise, label: () => 'Dawn' },
-  day: { icon: Sun, label: (r) => `Day ${roman(r)}` },
-  vote: { icon: Scale, label: () => 'The trial' },
-  runoff: { icon: Scale, label: () => 'Runoff' },
-  verdict: { icon: Gavel, label: () => 'Verdict' },
-  hunter: { icon: Crosshair, label: () => "Hunter's shot" },
-  gameover: { icon: Trophy, label: () => 'Game over' },
+const PHASE_ICON: Record<Phase, typeof Moon> = {
+  lobby: Users, reveal: Sparkles, night: Moon, dawn: Sunrise, day: Sun,
+  vote: Scale, runoff: Scale, verdict: Gavel, hunter: Crosshair, gameover: Trophy,
 };
+/** "Night II" / "الليلة الثانية" etc. */
+const phaseKey = (p: Phase): Key => `phase.${p}`;
 
 /** Sounds, toasts and selection resets driven by state changes. */
 function usePhaseEffects(view: PlayerView) {
   const muted = useUI((s) => s.muted);
   const toast = useUI((s) => s.toast);
   const sync = useAction((s) => s.sync);
+  const { t } = useT();
   const prev = useRef<{ phase: Phase; alive: boolean; seen: number } | null>(null);
   useEffect(() => {
     sync(`${view.phase}:${view.round}`);
@@ -51,18 +46,18 @@ function usePhaseEffects(view: PlayerView) {
       else if ((view.phase === 'verdict' || view.phase === 'hunter') && view.announcement?.deaths.length) sounds.doom();
       else sounds.chime();
     }
-    if (p.alive && !view.me.alive && view.phase !== 'gameover') toast('You have fallen. Welcome to the veil.', 'danger');
+    if (p.alive && !view.me.alive && view.phase !== 'gameover') toast(t('toast.fallen'), 'danger');
     if (view.me.seerResults.length > p.seen) {
       const r = view.me.seerResults.at(-1)!;
       const name = view.players.find((x) => x.id === r.target)?.name;
-      toast(`Your vision: ${name} is ${r.evil ? 'a Werewolf' : 'Good'}.`, r.evil ? 'danger' : 'good');
+      toast(t(r.evil ? 'toast.visionEvil' : 'toast.visionGood', { name: name ?? '' }), r.evil ? 'danger' : 'good');
     }
-  }, [view, muted, toast, sync]);
+  }, [view, muted, toast, sync]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 function TopBar({ view }: { view: PlayerView }) {
-  const meta = PHASE_META[view.phase];
-  const Icon = meta.icon;
+  const Icon = PHASE_ICON[view.phase];
+  const { t } = useT();
   const { muted, setMuted, setHowTo, setMenu } = useUI();
   const kind = useGame((s) => s.transport?.kind);
   const status = useGame((s) => s.status);
@@ -71,26 +66,26 @@ function TopBar({ view }: { view: PlayerView }) {
       <div className="flex items-center gap-2 sm:gap-3 h-15 px-3 sm:px-5">
         <span className="text-accent hidden sm:block"><Sigil size={28} /></span>
         <motion.div key={view.phase} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-2 h-10 pl-2.5 pr-3.5 rounded-full border border-accent/35 bg-accent/[.07]">
+          className="flex items-center gap-2 h-10 ps-2.5 pe-3.5 rounded-full border border-accent/35 bg-accent/[.07]">
           <Icon size={16} className="text-accent" />
-          <span className="font-serif text-[13.5px] tracking-[0.08em] whitespace-nowrap">{meta.label(view.round)}</span>
+          <span className="font-serif text-[13.5px] tracking-[0.08em] whitespace-nowrap">{t(phaseKey(view.phase), { n: view.round })}</span>
         </motion.div>
         {kind === 'online' && (
           <span className="hidden sm:flex items-center gap-1.5 text-xs text-faint">
-            Room <span className="font-mono tracking-[0.25em] text-dim">{view.code}</span>
+            {t('lobby.room')} <span className="font-mono tracking-[0.25em] text-dim" dir="ltr">{view.code}</span>
           </span>
         )}
-        {status === 'reconnecting' && <span className="flex items-center gap-1 text-xs text-danger"><WifiOff size={13} /> Reconnecting…</span>}
+        {status === 'reconnecting' && <span className="flex items-center gap-1 text-xs text-danger"><WifiOff size={13} /> {t('ui.reconnecting')}</span>}
         <span className="flex-1" />
         {view.phaseEndsAt && <TimerRing endsAt={view.phaseEndsAt} startedAt={view.phaseStartedAt} />}
-        <button aria-label={muted ? 'Turn sound on' : 'Mute sound'} onClick={() => (unlockAudio(), setMuted(!muted))}
+        <button aria-label={muted ? t('ui.soundOn') : t('ui.soundOff')} onClick={() => (unlockAudio(), setMuted(!muted))}
           className="grid place-items-center size-11 rounded-xl text-dim hover:text-ink hover:bg-white/5">
           {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
         </button>
-        <button aria-label="How to play" onClick={() => setHowTo(true)} className="grid place-items-center size-11 rounded-xl text-dim hover:text-ink hover:bg-white/5">
+        <button aria-label={t('ui.howToPlay')} onClick={() => setHowTo(true)} className="grid place-items-center size-11 rounded-xl text-dim hover:text-ink hover:bg-white/5">
           <BookOpen size={18} />
         </button>
-        <button aria-label="Menu" onClick={() => setMenu(true)} className="grid place-items-center size-11 rounded-xl text-dim hover:text-ink hover:bg-white/5">
+        <button aria-label={t('ui.menu')} onClick={() => setMenu(true)} className="grid place-items-center size-11 rounded-xl text-dim hover:text-ink hover:bg-white/5">
           <Menu size={18} />
         </button>
       </div>
@@ -104,46 +99,52 @@ function GameMenu({ view }: { view: PlayerView }) {
   const kind = useGame((s) => s.transport?.kind);
   const [copied, setCopied] = useState(false);
   const me = useMe();
+  const { t, lang, setLang } = useT();
   const invite = `${location.origin}${location.pathname}?room=${view.code}`;
   return (
-    <Modal open={menu} onClose={() => setMenu(false)} title="Table">
+    <Modal open={menu} onClose={() => setMenu(false)} title={t('menu.title')}>
       {kind === 'online' && (
         <button onClick={() => navigator.clipboard.writeText(invite).then(() => setCopied(true), () => {})}
           className="w-full flex items-center justify-between h-12 px-4 rounded-xl border border-line2 mb-3">
-          <span className="text-sm">Room <span className="font-mono tracking-[0.3em] text-accent ml-2">{view.code}</span></span>
+          <span className="text-sm">{t('lobby.room')} <span className="font-mono tracking-[0.3em] text-accent ms-2" dir="ltr">{view.code}</span></span>
           {copied ? <Check size={16} className="text-good" /> : <Copy size={16} className="text-dim" />}
         </button>
       )}
-      <Toggle label="Parchment daylight" hint="A light paper theme for the day phases." checked={parchment} onChange={setParchment} />
+      <div className="flex items-center justify-between gap-4 py-2.5">
+        <span className="text-sm">{t('menu.language')}</span>
+        <Segmented label={t('menu.language')} value={lang} onChange={setLang} options={LANGS.map((l) => ({ value: l.id, label: l.label }))} />
+      </div>
+      <Toggle label={t('menu.parchment')} hint={t('menu.parchmentHint')} checked={parchment} onChange={setParchment} />
       {me && (
         <p className="mt-3 text-sm text-dim flex items-center justify-between gap-3">
-          <span className="truncate">Signed in as {me.email}</span>
-          <a href="/auth/logout" className="text-accent hover:underline shrink-0">Sign out</a>
+          <span className="truncate">{t('auth.signedInAs', { email: me.email })}</span>
+          <a href="/auth/logout" className="text-accent hover:underline shrink-0">{t('auth.signOut')}</a>
         </p>
       )}
       <div className="mt-5 pt-4 border-t border-line flex justify-end">
-        <Button variant="danger" onClick={() => (setMenu(false), leave())}><LogOut size={16} /> Leave the table</Button>
+        <Button variant="danger" onClick={() => (setMenu(false), leave())}><LogOut size={16} className="rtl:-scale-x-100" /> {t('menu.leave')}</Button>
       </div>
     </Modal>
   );
 }
 
 function MyRolePanel({ view }: { view: PlayerView }) {
+  const { t } = useT();
   if (!view.me.role) return null;
   const allies = view.me.allies.map((id) => view.players.find((p) => p.id === id)?.name ?? '');
   return (
     <div className="panel p-4">
-      <p className="eyebrow mb-3 flex items-center justify-between">My role <RoleIcon role={view.me.role} size={16} className="opacity-0" /></p>
+      <p className="eyebrow mb-3">{t('tab.role')}</p>
       <RoleCard role={view.me.role} allies={allies} />
     </div>
   );
 }
 
-const TABS: { id: Tab; label: string; icon: typeof Moon }[] = [
-  { id: 'table', label: 'Table', icon: Users },
-  { id: 'chat', label: 'Chat', icon: MessageCircle },
-  { id: 'log', label: 'Log', icon: ScrollText },
-  { id: 'role', label: 'My role', icon: NotebookPen },
+const TABS: { id: Tab; icon: typeof Moon }[] = [
+  { id: 'table', icon: Users },
+  { id: 'chat', icon: MessageCircle },
+  { id: 'log', icon: ScrollText },
+  { id: 'role', icon: NotebookPen },
 ];
 
 export function Game({ view }: { view: PlayerView }) {
@@ -151,6 +152,7 @@ export function Game({ view }: { view: PlayerView }) {
   const setTab = useUI((s) => s.setTab);
   const bindNotes = useNotes((s) => s.bind);
   const [chatSeen, setChatSeen] = useState(0);
+  const { t } = useT();
   usePhaseEffects(view);
   useEffect(() => bindNotes(view.code), [view.code, bindNotes]);
   useEffect(() => {
@@ -163,8 +165,8 @@ export function Game({ view }: { view: PlayerView }) {
       <div className="text-accent/80 mx-auto w-fit animate-breathe">
         {view.phase === 'night' ? <Moon size={46} strokeWidth={1} /> : view.phase === 'vote' || view.phase === 'runoff' ? <Scale size={46} strokeWidth={1} /> : <Sun size={46} strokeWidth={1} />}
       </div>
-      <p className="font-serif tracking-[0.14em] text-sm mt-2">{PHASE_META[view.phase].label(view.round).toUpperCase()}</p>
-      <p className="text-xs text-faint mt-1">{view.players.filter((p) => p.alive).length} of {view.players.length} still breathe</p>
+      <p className="font-serif tracking-[0.14em] text-sm mt-2">{t(phaseKey(view.phase), { n: view.round }).toUpperCase()}</p>
+      <p className="text-xs text-faint mt-1">{t('game.breathe', { n: view.players.filter((p) => p.alive).length, total: view.players.length })}</p>
     </div>
   );
 
@@ -201,24 +203,24 @@ export function Game({ view }: { view: PlayerView }) {
               {tab === 'role' && (
                 <div className="flex flex-col gap-3">
                   <MyRolePanel view={view} />
-                  {view.me.role && <p className="text-center text-xs text-faint -mt-1">{ROLES[view.me.role].nightAbility ?? 'No night power. Your vote is your weapon.'}</p>}
+                  {view.me.role && <p className="text-center text-xs text-faint -mt-1">{t(`role.${view.me.role}.ability`)}</p>}
                   <div className="panel p-3"><p className="eyebrow mb-2">Notes</p><NotesPanel view={view} /></div>
                 </div>
               )}
             </motion.div>
           </AnimatePresence>
         </div>
-        <nav className="shrink-0 glass border-x-0 border-b-0 safe-bottom" aria-label="Sections">
+        <nav className="shrink-0 glass border-x-0 border-b-0 safe-bottom" aria-label={t('tab.sections')}>
           <ul className="grid grid-cols-4">
-            {TABS.map(({ id, label, icon: Icon }) => (
+            {TABS.map(({ id, icon: Icon }) => (
               <li key={id}>
                 <button onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}
                   className={`relative w-full h-15 flex flex-col items-center justify-center gap-1 text-[11px] transition ${tab === id ? 'text-accent' : 'text-faint hover:text-dim'}`}>
                   {tab === id && <motion.span layoutId="tab-glow" className="absolute top-0 h-0.5 w-10 rounded-full bg-accent shadow-[0_0_12px_var(--accent)]" />}
                   <Icon size={19} />
-                  {label}
+                  {t(`tab.${id}`)}
                   {id === 'chat' && unread > 0 && tab !== 'chat' && (
-                    <span className="absolute top-2 left-1/2 ml-2 min-w-4 h-4 px-1 rounded-full bg-accent text-accent-ink text-[10px] font-semibold grid place-items-center">{unread > 9 ? '9+' : unread}</span>
+                    <span className="absolute top-2 start-1/2 ms-2 min-w-4 h-4 px-1 rounded-full bg-accent text-accent-ink text-[10px] font-semibold grid place-items-center" dir="ltr">{unread > 9 ? '9+' : unread}</span>
                   )}
                 </button>
               </li>

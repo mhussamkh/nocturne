@@ -12,11 +12,14 @@
     "start": "tsx server/index.ts",
     "typecheck": "tsc --noEmit",
     "simulate": "tsx scripts/simulate.ts",
-    "test:auth": "tsx scripts/auth-test.ts"
+    "test:auth": "tsx scripts/auth-test.ts",
+    "test:i18n": "tsx scripts/i18n-check.ts"
   },
   "dependencies": {
+    "@fontsource/amiri": "^5.3.1",
     "@fontsource/cinzel": "^5.3.1",
     "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "lucide-react": "^1.94.0",

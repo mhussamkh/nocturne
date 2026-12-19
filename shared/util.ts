@@ -1,4 +1,4 @@
-import type { ChatChannel, GameState, LogKind, Player, TimelineKind } from './types';
+import type { ChatChannel, GameState, LogKind, Params, Player, TimelineKind, VoteTally } from './types';
 
 export type Rng = () => number;
 
@@ -16,18 +16,29 @@ export function nextId(s: GameState, prefix: string) {
   return `${prefix}${s.seq.toString(36)}`;
 }
 
-export function pushLog(s: GameState, kind: LogKind, text: string, now: number, subject?: string) {
-  s.log.push({ id: nextId(s, 'l'), round: s.round, kind, text, at: now, subject });
+export function pushLog(s: GameState, kind: LogKind, key: string, params: Params, now: number, subject?: string) {
+  s.log.push({ id: nextId(s, 'l'), round: s.round, kind, key, params, at: now, subject });
   if (s.log.length > 300) s.log.splice(0, s.log.length - 300);
 }
 
-export function pushChat(s: GameState, channel: ChatChannel, from: string, text: string, now: number) {
+/** Narrator or bot line, stored as a translatable key. */
+export function pushChat(s: GameState, channel: ChatChannel, from: string, key: string, params: Params, now: number) {
+  s.chat.push({ id: nextId(s, 'm'), channel, from, key, params, at: now });
+  trimChat(s);
+}
+
+/** What a human typed, stored verbatim. */
+export function pushText(s: GameState, channel: ChatChannel, from: string, text: string, now: number) {
   s.chat.push({ id: nextId(s, 'm'), channel, from, text, at: now });
+  trimChat(s);
+}
+
+function trimChat(s: GameState) {
   if (s.chat.length > 250) s.chat.splice(0, s.chat.length - 250);
 }
 
-export function pushTimeline(s: GameState, phase: 'night' | 'day', kind: TimelineKind, text: string) {
-  s.timeline.push({ id: nextId(s, 't'), round: s.round, phase, kind, text });
+export function pushTimeline(s: GameState, phase: 'night' | 'day', kind: TimelineKind, key: string, params: Params = {}, tally?: VoteTally[]) {
+  s.timeline.push({ id: nextId(s, 't'), round: s.round, phase, kind, key, params, ...(tally ? { tally } : {}) });
 }
 
 export function shuffle<T>(arr: T[], rng: Rng): T[] {

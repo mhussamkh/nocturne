@@ -3,7 +3,7 @@
 // public claims, accusations, public vote history and revealed
 // roles, plus their own private knowledge (Seer results, pack).
 // ─────────────────────────────────────────────────────────────
-import type { BotPlan, Command, GameState, Mention, Player } from './types';
+import type { BotPlan, Command, GameState, Mention, Params, Player } from './types';
 import { aliveWolves, findPlayer, hash01, nameOf, pick, wolfConsensus, type Rng } from './util';
 
 type Apply = (playerId: string, cmd: Command) => void;
@@ -13,36 +13,13 @@ interface BotCtx {
 }
 
 const between = (rng: Rng, a: number, b: number) => a + rng() * (b - a);
-const fill = (tpl: string, n: string) => tpl.replace(/\{n\}/g, n);
-
-const LINES = {
-  accuse: [
-    '{n} has been awfully quiet. Too quiet.',
-    "Something about {n} doesn't sit right with me.",
-    "I'm watching {n}. Their story keeps shifting.",
-    'If I had to vote right now, it would be {n}.',
-    '{n}, where were you when the screaming started?',
-    'Did anyone else notice how fast {n} changed the subject?',
-  ],
-  neutral: [
-    'Who has something real to share? Guesses alone will not save us.',
-    "Let's not rush anyone to the gallows. Think first.",
-    'The wolves are among us, smiling. Watch the quiet ones.',
-    "I'm with the village. Watch how people vote. Votes don't lie.",
-    'Every wrong vote feeds the wolves.',
-    'Whoever is protecting us, keep doing it quietly.',
-  ],
-  grief: ["Poor {n}. They didn't deserve that.", '{n}… the wolves must have feared what they knew.', "We'll avenge {n}. I swear it."],
-  peaceful: ['A quiet night. Someone was standing guard.', 'No blood tonight. Small mercies.'],
-  defend: [
-    "Me? I'm as frightened as you are, {n}.",
-    'Careful, {n}. Accusing the innocent is how the wolves win.',
-    "I've nothing to hide. Ask yourselves why {n} is pushing so hard.",
-    "Wrong tree, {n}. I'm village through and through.",
-  ],
-  friendly: ['I hear you, {n}.', "Fair point, {n}. Let's see how the votes fall.", 'Agreed, {n}. Stay sharp.'],
-  wolfPick: ["Let's take {n} tonight.", '{n}. They are getting too close.', 'I say {n}. Quick and quiet.'],
-};
+/** How many variants each kind of bot line has (texts live in src/i18n, under bot.<kind>.<i>). */
+const LINES = { accuse: 6, neutral: 6, grief: 3, peaceful: 2, defend: 4, friendly: 3, wolfPick: 3 } as const;
+type Line = { key: string; params?: Params };
+const line = (kind: keyof typeof LINES, rng: Rng, name?: string): Line => ({
+  key: `bot.${kind}.${Math.floor(rng() * LINES[kind])}`,
+  ...(name ? { params: { name } } : {}),
+});
 
 // ── Knowledge ───────────────────────────────────────────────
 /** Suspicion scores, from this bot's seat, for every living player but itself. */
@@ -141,7 +118,7 @@ function nightAction(s: GameState, bot: Player, rng: Rng, apply: Apply) {
           scores.set(p.id, v);
         }
         target = argmax(scores).id ?? undefined;
-        if (target && wolves.length > 1) apply(bot.id, { type: 'chat', channel: 'wolves', text: fill(pick(LINES.wolfPick, rng)!, nameOf(s, target)) });
+        if (target && wolves.length > 1) apply(bot.id, { type: 'botChat', channel: 'wolves', ...line('wolfPick', rng, nameOf(s, target)) });
       }
       if (target) apply(bot.id, { type: 'wolfVote', target });
       break;
@@ -187,7 +164,7 @@ function nightAction(s: GameState, bot: Player, rng: Rng, apply: Apply) {
 }
 
 // ── Talk ────────────────────────────────────────────────────
-function dayLine(s: GameState, bot: Player, rng: Rng, apply: Apply): string | null {
+function dayLine(s: GameState, bot: Player, rng: Rng, apply: Apply): Line | null {
   // A Seer bot reveals itself once it has something worth saying.
   if (bot.role === 'seer' && !s.claims.some((c) => c.by === bot.id)) {
     const res = (s.seerResults[bot.id] ?? []).filter((r) => findPlayer(s, r.target)?.alive);
@@ -197,9 +174,9 @@ function dayLine(s: GameState, bot: Player, rng: Rng, apply: Apply): string | nu
       for (const r of res) s.claims.push({ by: bot.id, role: 'seer', round: s.round, target: r.target, evil: r.evil });
       if (found) {
         apply(bot.id, { type: 'accuse', target: found.target });
-        return `I am the Seer. I looked into ${nameOf(s, found.target)}: a werewolf. Vote them out.`;
+        return { key: 'bot.seerClaimWolf', params: { name: nameOf(s, found.target) } };
       }
-      return `I am the Seer. ${res.map((r) => nameOf(s, r.target)).join(' and ')} ${res.length > 1 ? 'are' : 'is'} Good. Look elsewhere.`;
+      return { key: 'bot.seerClaimGood', params: { names: res.map((r) => nameOf(s, r.target)), count: res.length } };
     }
   }
   // A wolf bot may counter-claim a Seer who outed the pack.
@@ -209,21 +186,21 @@ function dayLine(s: GameState, bot: Player, rng: Rng, apply: Apply): string | nu
     if (threat && rng() < 0.5) {
       s.claims.push({ by: bot.id, role: 'seer', round: s.round, target: threat.by, evil: true });
       apply(bot.id, { type: 'accuse', target: threat.by });
-      return `They lie. I am the true Seer, and ${nameOf(s, threat.by)} is the wolf among us.`;
+      return { key: 'bot.counterClaim', params: { name: nameOf(s, threat.by) } };
     }
   }
   const { id, score } = dayTarget(s, bot, rng);
   if (id && (score > 2.2 || rng() < 0.45)) {
     if (score > 2.2) apply(bot.id, { type: 'accuse', target: id });
-    return fill(pick(LINES.accuse, rng)!, nameOf(s, id));
+    return line('accuse', rng, nameOf(s, id));
   }
-  return pick(LINES.neutral, rng)!;
+  return line('neutral', rng);
 }
 
-function dawnLine(s: GameState, rng: Rng): string | null {
+function dawnLine(s: GameState, rng: Rng): Line {
   const deaths = s.announcement?.deaths ?? [];
-  if (!deaths.length) return pick(LINES.peaceful, rng)!;
-  return fill(pick(LINES.grief, rng)!, nameOf(s, deaths[0].id));
+  if (!deaths.length) return line('peaceful', rng);
+  return line('grief', rng, nameOf(s, deaths[0].id));
 }
 
 /** Called when a human mentions someone in village chat. */
@@ -232,8 +209,8 @@ export function onChatForBots(s: GameState, m: Mention, ctx: BotCtx) {
   if (!bot?.isBot || !bot.alive || ctx.rng() > 0.8) return;
   if (s.botReplies.some((r) => r.botId === bot.id)) return;
   const from = nameOf(s, m.from).split(' ')[0];
-  const text = fill(pick(m.hostile ? LINES.defend : LINES.friendly, ctx.rng)!, from);
-  s.botReplies.push({ botId: bot.id, at: ctx.now + between(ctx.rng, 1800, 4200), text });
+  const l = line(m.hostile ? 'defend' : 'friendly', ctx.rng, from);
+  s.botReplies.push({ botId: bot.id, at: ctx.now + between(ctx.rng, 1800, 4200), key: l.key, params: l.params ?? {} });
 }
 
 // ── Scheduling ──────────────────────────────────────────────
@@ -285,8 +262,8 @@ export function stepBots(s: GameState, ctx: BotCtx, apply: Apply) {
   for (const r of s.botReplies.filter((x) => x.at <= now)) {
     s.botReplies = s.botReplies.filter((x) => x !== r);
     const bot = findPlayer(s, r.botId);
-    if (bot?.alive && ['day', 'vote', 'runoff', 'dawn', 'verdict'].includes(s.phase)) {
-      apply(bot.id, { type: 'chat', channel: 'village', text: r.text });
+    if (bot?.alive && r.key && ['day', 'vote', 'runoff', 'dawn', 'verdict'].includes(s.phase)) {
+      apply(bot.id, { type: 'botChat', channel: 'village', key: r.key, params: r.params });
     }
   }
 
@@ -324,15 +301,15 @@ export function stepBots(s: GameState, ctx: BotCtx, apply: Apply) {
       case 'dawn':
         if (plan.chatAt.length && now >= plan.chatAt[0]) {
           plan.chatAt.shift();
-          const line = dawnLine(s, rng);
-          if (line) apply(bot.id, { type: 'chat', channel: 'village', text: line });
+          const l = dawnLine(s, rng);
+          if (l) apply(bot.id, { type: 'botChat', channel: 'village', ...l });
         }
         break;
       case 'day':
         if (plan.chatAt.length && now >= plan.chatAt[0]) {
           plan.chatAt.shift();
-          const line = dayLine(s, bot, rng, apply);
-          if (line) apply(bot.id, { type: 'chat', channel: 'village', text: line });
+          const l = dayLine(s, bot, rng, apply);
+          if (l) apply(bot.id, { type: 'botChat', channel: 'village', ...l });
         }
         if (humanReady && plan.readyAt > now + 4000) plan.readyAt = now + between(rng, 1000, 3500);
         if (!s.dayReady.includes(bot.id) && now >= plan.readyAt) apply(bot.id, { type: 'dayReady', ready: true });

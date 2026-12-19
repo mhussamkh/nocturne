@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { Bot, Check, Crown, Eye, PawPrint, Pointer, ShieldOff, Skull, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ROLES } from '../../../shared/roles';
+import { useT } from '../../i18n';
 import type { PlayerView, PublicPlayer } from '../../../shared/types';
 import { VERB, blockReason, intentFor, useAction, type Intent } from '../../lib/actions';
 import { sounds } from '../../lib/sound';
@@ -24,9 +25,10 @@ function PlayerCard({ p, view, intent, compact }: CardProps) {
   const pending = useAction((s) => s.pending);
   const setPending = useAction((s) => s.setPending);
   const note = useNotes((s) => s.notes[p.id]);
+  const { t } = useT();
   const me = view.me;
   const isYou = p.id === view.you;
-  const block = intent ? blockReason(view, intent, p) : 'No action';
+  const block = intent ? blockReason(view, intent, p) : 'block.none';
   const tappable = !!intent && !block;
 
   // Derived markers
@@ -68,8 +70,12 @@ function PlayerCard({ p, view, intent, compact }: CardProps) {
     ? danger ? 'border-danger shadow-[0_0_0_1px_var(--danger),0_0_28px_-6px_var(--danger)]' : 'border-accent shadow-[0_0_0_1px_var(--accent),0_0_28px_-6px_var(--accent)]'
     : witchVictim ? 'border-danger/70' : onTrial ? 'border-accent/60' : isYou ? 'border-accent/35' : 'border-line';
 
-  const label = `${p.name}${isYou ? ' (you)' : ''}, ${p.alive ? 'alive' : 'fallen'}${p.role ? `, ${ROLES[p.role].name}` : ''}${
-    view.voteCounts ? `, ${votes} vote${votes === 1 ? '' : 's'}` : ''}${tappable && intent ? `. ${VERB[intent]} ${p.name}` : ''}`;
+  const label = [
+    isYou ? t('card.you', { name: p.name }) : p.name,
+    p.alive ? t('card.alive') : t('card.fallen'),
+    p.role ? t(`role.${p.role}.name`) : '',
+    view.voteCounts ? t('card.votes', { count: votes }) : '',
+  ].filter(Boolean).join(t('card.sep')) + (tappable && intent ? `. ${t(VERB[intent], { name: p.name })}` : '');
 
   return (
     <motion.button
@@ -79,7 +85,7 @@ function PlayerCard({ p, view, intent, compact }: CardProps) {
       disabled={!tappable}
       aria-label={label}
       aria-pressed={selected}
-      title={intent && block && p.alive && !isYou ? block : undefined}
+      title={intent && block && p.alive && !isYou ? t(block) : undefined}
       whileTap={tappable ? { scale: 0.96 } : undefined}
       className={`group relative flex flex-col items-center text-center rounded-2xl border transition-[border-color,box-shadow,opacity,filter] duration-300
         ${compact ? 'w-[104px] px-2 pt-3 pb-2.5' : 'w-full px-2 pt-3.5 pb-3'}
@@ -88,14 +94,14 @@ function PlayerCard({ p, view, intent, compact }: CardProps) {
       style={{ background: 'linear-gradient(180deg, color-mix(in oklab, var(--card-2) 92%, transparent), color-mix(in oklab, var(--card) 92%, transparent))' }}
     >
       {/* corner badges */}
-      <span className="absolute top-1.5 left-1.5 flex gap-0.5 text-faint">
+      <span className="absolute top-1.5 start-1.5 flex gap-0.5 text-faint">
         {p.isHost && <Crown size={11} className="text-accent/80" aria-hidden />}
         {p.isBot && <Bot size={11} aria-hidden />}
         {!p.connected && !p.isBot && <WifiOff size={11} aria-hidden />}
       </span>
-      <span className="absolute top-1.5 right-1.5 flex gap-1 items-center">
+      <span className="absolute top-1.5 end-1.5 flex gap-1 items-center">
         {note?.tag && (
-          <span className={`size-2 rounded-full ${note.tag === 'suspect' ? 'bg-danger' : 'bg-good'}`} title={note.tag === 'suspect' ? 'You suspect them' : 'You trust them'} />
+          <span className={`size-2 rounded-full ${note.tag === 'suspect' ? 'bg-danger' : 'bg-good'}`} title={note.tag === 'suspect' ? t('notes.youSuspect') : t('notes.youTrust')} />
         )}
         {ready && <Check size={12} className="text-good" aria-hidden />}
       </span>
@@ -103,10 +109,10 @@ function PlayerCard({ p, view, intent, compact }: CardProps) {
       <span className="relative">
         <Avatar emblem={p.emblem} size={compact ? 40 : 46} dim={!p.alive}
           ring={ally ? 'var(--danger)' : isYou ? 'color-mix(in oklab, var(--accent) 60%, transparent)' : undefined} />
-        {!p.alive && <Skull size={14} className="absolute -bottom-1 -right-1 text-danger bg-[var(--card)] rounded-full p-0.5 box-content" aria-hidden />}
+        {!p.alive && <Skull size={14} className="absolute -bottom-1 -end-1 text-danger bg-[var(--card)] rounded-full p-0.5 box-content" aria-hidden />}
         {view.voteCounts && votes > 0 && (
           <motion.span key={votes} initial={{ scale: 0.4 }} animate={{ scale: 1 }}
-            className="absolute -top-1.5 -right-2.5 min-w-5 h-5 px-1 rounded-full bg-danger text-white text-[11px] font-semibold grid place-items-center tabular">
+            className="absolute -top-1.5 -end-2.5 min-w-5 h-5 px-1 rounded-full bg-danger text-white text-[11px] font-semibold grid place-items-center tabular">
             {votes}
           </motion.span>
         )}
@@ -117,35 +123,35 @@ function PlayerCard({ p, view, intent, compact }: CardProps) {
       <span className="mt-0.5 h-4 flex items-center justify-center gap-1 text-[11px] text-faint w-full truncate">
         {p.role ? (
           <span className={`flex items-center gap-1 ${ROLES[p.role].team === 'wolves' ? 'text-danger' : 'text-dim'}`}>
-            <RoleIcon role={p.role} size={13} /> {ROLES[p.role].name}
+            <RoleIcon role={p.role} size={13} /> {t(`role.${p.role}.name`)}
           </span>
-        ) : !p.alive ? 'Fallen' : isYou ? 'You' : ''}
+        ) : !p.alive ? t('card.fallen') : isYou ? t('card.youShort') : ''}
       </span>
 
       {/* contextual markers */}
       <span className="mt-1.5 min-h-[18px] flex flex-wrap items-center justify-center gap-1">
         {seen && (
           <span className={`inline-flex items-center gap-1 h-[18px] px-1.5 rounded-full text-[10px] border ${seen.evil ? 'border-danger/60 text-danger' : 'border-good/60 text-good'}`}>
-            <Eye size={10} /> {seen.evil ? 'Evil' : 'Good'}
+            <Eye size={10} /> {seen.evil ? t('seer.evil') : t('seer.good')}
           </span>
         )}
         {wolfVotes.length > 0 && (
-          <span className="inline-flex items-center gap-0.5 h-[18px] px-1.5 rounded-full text-[10px] border border-danger/60 text-danger" title={wolfVotes.map(([w]) => nameOf(w)).join(', ')}>
+          <span className="inline-flex items-center gap-0.5 h-[18px] px-1.5 rounded-full text-[10px] border border-danger/60 text-danger" title={wolfVotes.map(([w]) => nameOf(w)).join(t('card.sep'))}>
             {wolfVotes.map(([w]) => <PawPrint key={w} size={10} />)}
           </span>
         )}
-        {witchVictim && <span className="h-[18px] px-1.5 rounded-full text-[10px] border border-danger/60 text-danger">Marked</span>}
+        {witchVictim && <span className="h-[18px] px-1.5 rounded-full text-[10px] border border-danger/60 text-danger">{t('card.marked')}</span>}
         {me.night?.doctorBlocked === p.id && intent === 'doctor' && (
-          <span className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-full text-[10px] border border-line2 text-faint"><ShieldOff size={10} /> Last night</span>
+          <span className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-full text-[10px] border border-line2 text-faint"><ShieldOff size={10} /> {t('card.lastNight')}</span>
         )}
         {accusers.length > 0 && view.phase === 'day' && (
-          <span className="inline-flex items-center gap-0.5 h-[18px] px-1.5 rounded-full text-[10px] border border-accent/50 text-accent" title={`Accused by ${accusers.map(nameOf).join(', ')}`}>
+          <span className="inline-flex items-center gap-0.5 h-[18px] px-1.5 rounded-full text-[10px] border border-accent/50 text-accent" title={t('card.accusedBy', { names: accusers.map(nameOf) })}>
             <Pointer size={10} /> {accusers.length}
           </span>
         )}
         {voters.length > 0 && !compact && (
-          <span className="text-[10px] text-faint truncate max-w-full" title={voters.map(nameOf).join(', ')}>
-            {voters.map((v) => nameOf(v).split(' ')[0]).join(', ')}
+          <span className="text-[10px] text-faint truncate max-w-full" title={voters.map(nameOf).join(t('card.sep'))}>
+            {voters.map((v) => nameOf(v).split(' ')[0]).join(t('card.sep'))}
           </span>
         )}
       </span>

@@ -68,6 +68,14 @@ ok((await get(3302, '/assets/index.js')).status === 401, 'app code is not served
 const lp = await (await get(3302, '/login')).text();
 ok(lp.includes('Sign in with Google') && lp.includes('/auth/google?next=%2F'), 'sign-in page renders');
 ok((await (await get(3302, '/login?error=not-invited')).text()).includes('not on the guest list'), 'error message shows');
+{
+  const arPage = await (await fetch('http://localhost:3302/login', { headers: { 'accept-language': 'ar-SA,ar;q=0.9' } })).text();
+  ok(arPage.includes('dir="rtl"') && arPage.includes('تسجيل الدخول عبر Google'), 'Arabic browsers get the right-to-left Arabic sign-in page');
+  const forced = await fetch('http://localhost:3302/login?lang=en', { headers: { 'accept-language': 'ar' } });
+  ok((await forced.text()).includes('dir="ltr"') && /nct_lang=en/.test(forced.headers.getSetCookie().join()), 'the language switch on the sign-in page wins and is remembered');
+  const byCookie = await (await get(3302, '/login', 'nct_lang=ar')).text();
+  ok(byCookie.includes('lang="ar"'), "the game's language choice carries over to the sign-in page");
+}
 r = await get(3302, '/auth/google?next=%2F%3Froom%3DABCD');
 const loc = new URL(r.headers.get('location')!);
 ok(loc.origin + loc.pathname === 'https://accounts.google.com/o/oauth2/v2/auth', 'sends you to Google');
@@ -102,7 +110,7 @@ ok(created.ok && /^[A-Z]{4}$/.test(created.code), `room created (${created.code}
 const s2 = await signIn(3302, 'other');
 const b = await sock(3302, s2.session);
 const stolen = await b.s.emitWithAck('resume', { code: created.code, token: created.token });
-ok(!stolen.ok && /another account/.test(stolen.error), 'another account cannot take over your seat');
+ok(!stolen.ok && stolen.error === 'err.seatOther', 'another account cannot take over your seat');
 const a2 = await sock(3302, s1.session);
 ok((await a2.s.emitWithAck('resume', { code: created.code, token: created.token })).ok, 'you can reclaim your own seat');
 [a, b, a2].forEach((x) => x.s.close());

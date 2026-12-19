@@ -50,6 +50,21 @@ npm run typecheck
 npm run simulate -- 400   # plays 400 all-bot games through the real engine and checks every view for leaks
 ```
 
+## Languages: English and Arabic
+
+The whole interface comes in English and Arabic. In Arabic the layout is fully right-to-left, with Amiri for headings and IBM Plex Sans Arabic for body text; these load only when Arabic text is on screen.
+
+- **Switching:** use the language button on the home screen and in the lobby, or the menu during a game. The choice is saved in the browser, and the first visit follows the browser's language.
+- **Players at one table can use different languages.** The server never sends finished sentences; it sends message keys with parameters (`{ key: 'dawn.wolves.role', params: { name, role } }`), and each browser renders them in its own language. This covers the narrator, the history log, the match summary, bot chat and every error.
+- **Arabic grammar:**
+  - Plurals use Arabic plural forms (one, two, few, many).
+  - Nights and days use ordinals, such as "الليلة الثانية" (the second night).
+  - Narrator and bot lines are worded so they read correctly whatever a player's gender.
+- **Bots:** a host playing in Arabic gets bots with Arabic names, and bots recognize Arabic names and accusations in chat.
+- **Sign-in page:** it follows the same language choice and has its own switch.
+
+Dictionaries live in `src/i18n/en.ts` and `src/i18n/ar.ts`. The type system refuses an Arabic file missing any English key. `npm run test:i18n` checks that placeholders match between the two languages. It then plays 240 simulated games and confirms that every message the engine sends renders fully in both languages.
+
 ## Google sign-in
 
 When `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set, every page and every game connection requires a Google account. Without them the site is open, which is how local development runs.
@@ -75,7 +90,7 @@ How it works:
 - **Invite links:** an invite link such as `/?room=ABCD` survives the trip through the sign-in page.
 - **Seats:** an online seat can only be reclaimed by the Google account that took it.
 
-`npm run test:auth` runs 30 end-to-end checks of the flow against a stand-in for Google's token endpoint.
+`npm run test:auth` runs 33 end-to-end checks of the flow against a stand-in for Google's token endpoint.
 
 ## Architecture
 

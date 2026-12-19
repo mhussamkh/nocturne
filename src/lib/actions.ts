@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { PlayerView, PublicPlayer } from '../../shared/types';
+import type { Key } from '../i18n';
 
 /** What tapping a player card does right now, for this viewer. */
 export type Intent = 'wolf' | 'seer' | 'doctor' | 'poison' | 'accuse' | 'vote' | 'shoot' | null;
@@ -45,35 +46,36 @@ export function intentFor(view: PlayerView, poisonMode: boolean): Intent {
   }
 }
 
-/** null when allowed, otherwise a short reason (used for aria + tooltip). */
-export function blockReason(view: PlayerView, intent: Intent, p: PublicPlayer): string | null {
-  if (!intent) return 'No action';
-  if (!p.alive) return 'Fallen';
+/** null when allowed, otherwise a message key for the reason (used for aria + tooltip). */
+export function blockReason(view: PlayerView, intent: Intent, p: PublicPlayer): Key | null {
+  if (!intent) return 'block.none';
+  if (!p.alive) return 'block.fallen';
   const self = p.id === view.you;
   switch (intent) {
     case 'wolf':
-      return self || view.me.allies.includes(p.id) ? 'Packmate' : null;
+      return self || view.me.allies.includes(p.id) ? 'block.packmate' : null;
     case 'seer':
-      return self ? 'You' : view.me.seerResults.some((r) => r.target === p.id) ? 'Already seen' : null;
+      return self ? 'block.you' : view.me.seerResults.some((r) => r.target === p.id) ? 'block.seen' : null;
     case 'doctor':
-      return view.me.night?.doctorBlocked === p.id ? 'Guarded last night' : null;
+      return view.me.night?.doctorBlocked === p.id ? 'block.guarded' : null;
     case 'poison':
     case 'accuse':
     case 'shoot':
-      return self ? 'You' : null;
+      return self ? 'block.you' : null;
     case 'vote':
-      if (self) return 'You';
-      if (view.runoff && !view.runoff.includes(p.id)) return 'Not on trial';
+      if (self) return 'block.you';
+      if (view.runoff && !view.runoff.includes(p.id)) return 'block.notOnTrial';
       return null;
   }
 }
 
-export const VERB: Record<Exclude<Intent, null>, string> = {
-  wolf: 'Hunt',
-  seer: 'Inspect',
-  doctor: 'Protect',
-  poison: 'Poison',
-  accuse: 'Accuse',
-  vote: 'Vote for',
-  shoot: 'Shoot',
+/** Message key for "<verb> {name}" on each card, per intent. */
+export const VERB: Record<Exclude<Intent, null>, Key> = {
+  wolf: 'verb.wolf',
+  seer: 'verb.seer',
+  doctor: 'verb.doctor',
+  poison: 'verb.poison',
+  accuse: 'verb.accuse',
+  vote: 'verb.vote',
+  shoot: 'verb.shoot',
 };

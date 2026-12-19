@@ -6,6 +6,12 @@
 @import '@fontsource/inter/latin-500.css';
 @import '@fontsource/inter/latin-600.css';
 @import '@fontsource/jetbrains-mono/latin-500.css';
+/* Arabic: loaded only when Arabic text is on screen (unicode-range). */
+@import '@fontsource/amiri/arabic-400.css';
+@import '@fontsource/amiri/arabic-700.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
 @import 'tailwindcss';
 
 /* ── Palettes: the whole UI reads these, so a phase swap re-tints everything ── */
@@ -77,9 +83,10 @@
   --color-good: var(--good);
   --color-line: var(--line);
   --color-line2: var(--line-2);
-  --font-serif: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
-  --font-display: 'Cormorant Garamond', Georgia, serif;
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Latin glyphs come from the first font; Arabic falls through to Amiri / IBM Plex Sans Arabic. */
+  --font-serif: 'Cinzel', 'Amiri', 'Cormorant Garamond', Georgia, serif;
+  --font-display: 'Cormorant Garamond', 'Amiri', Georgia, serif;
+  --font-sans: 'Inter', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
@@ -163,6 +170,22 @@ select {
     background-clip: text;
     color: transparent;
   }
+}
+
+/* ── Right-to-left (Arabic) ──
+   Letter-spacing breaks the joins between Arabic letters, and Arabic has no true italic. */
+[dir='rtl'] [class*='tracking-']:not(.brand):not(.font-mono),
+[dir='rtl'] .eyebrow {
+  letter-spacing: 0 !important;
+}
+[dir='rtl'] .italic {
+  font-style: normal;
+}
+[dir='rtl'] .eyebrow {
+  font-size: 12px;
+}
+[dir='rtl'] body {
+  line-height: 1.6;
 }
 
 /* Card flip */

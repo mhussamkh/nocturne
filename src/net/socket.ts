@@ -60,8 +60,8 @@ export class SocketTransport implements Transport {
         socket.close();
         if (err.message === 'unauthorized') {
           goToSignIn();
-          reject(new Error('Please sign in to play online.'));
-        } else reject(new Error('Could not reach the Nocturne server. Is it running?'));
+          reject(new Error('err.signInOnline'));
+        } else reject(new Error('err.unreachable'));
       });
     });
     // The server sends the first view just before it acknowledges the request,
@@ -74,7 +74,7 @@ export class SocketTransport implements Transport {
       r = (await socket.timeout(6000).emitWithAck(event, payload)) as JoinAck;
     } catch {
       socket.close();
-      throw new Error('The Nocturne server did not answer. Try again.');
+      throw new Error('err.noAnswer');
     }
     socket.off('view', early);
     if (!r.ok) {
@@ -102,7 +102,7 @@ export class SocketTransport implements Transport {
     try {
       return (await this.socket.timeout(5000).emitWithAck('cmd', cmd)) as SendResult;
     } catch {
-      return { ok: false, error: 'The connection is unsteady. Try again.' };
+      return { ok: false, error: 'err.unsteady' };
     }
   }
 

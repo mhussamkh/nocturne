@@ -1,70 +1,20 @@
-import type { Preset, Role, RoleCounts, Settings, Team } from './types';
+import type { Msg, Preset, Role, RoleCounts, Settings, Team } from './types';
 
+// Display text (names, taglines, descriptions) lives in src/i18n so it can be translated.
 export interface RoleInfo {
   id: Role;
-  name: string;
   team: Team;
-  tagline: string;
-  description: string;
-  winCondition: string;
-  nightAbility: string | null;
+  /** Does this role act at night? */
+  acts: boolean;
 }
 
 export const ROLES: Record<Role, RoleInfo> = {
-  werewolf: {
-    id: 'werewolf',
-    name: 'Werewolf',
-    team: 'wolves',
-    tagline: 'Hunger beneath a borrowed face.',
-    description: 'Each night, agree with your pack on one villager to devour. By day, pass as one of the village.',
-    winCondition: 'Win when the wolves equal or outnumber everyone else.',
-    nightAbility: 'Choose a victim with your pack.',
-  },
-  villager: {
-    id: 'villager',
-    name: 'Villager',
-    team: 'village',
-    tagline: 'No gift but reason, and a vote.',
-    description: 'You have no night power. Read the table, weigh every word, and vote the wolves out by daylight.',
-    winCondition: 'Win when every werewolf has been eliminated.',
-    nightAbility: null,
-  },
-  seer: {
-    id: 'seer',
-    name: 'Seer',
-    team: 'village',
-    tagline: 'The candle shows what masks conceal.',
-    description: 'Each night, look into one soul and learn whether it is Good or Evil. Reveal what you know with care.',
-    winCondition: 'Win when every werewolf has been eliminated.',
-    nightAbility: 'Inspect one living player.',
-  },
-  doctor: {
-    id: 'doctor',
-    name: 'Doctor',
-    team: 'village',
-    tagline: 'A steady hand against the dark.',
-    description: 'Each night, shield one player from the wolves. You cannot guard the same person two nights running.',
-    winCondition: 'Win when every werewolf has been eliminated.',
-    nightAbility: 'Protect one player from the wolves.',
-  },
-  hunter: {
-    id: 'hunter',
-    name: 'Hunter',
-    team: 'village',
-    tagline: 'Even in death, the aim holds true.',
-    description: 'If you are eliminated, by night or by vote, you fire one last shot and take someone with you.',
-    winCondition: 'Win when every werewolf has been eliminated.',
-    nightAbility: null,
-  },
-  witch: {
-    id: 'witch',
-    name: 'Witch',
-    team: 'village',
-    tagline: 'Two vials. One mercy, one ruin.',
-    description: 'You see who the wolves mark. Once per game you may save them; once per game you may poison anyone.',
-    winCondition: 'Win when every werewolf has been eliminated.',
-    nightAbility: 'Use your Save or Poison potion.',
-  },
+  werewolf: { id: 'werewolf', team: 'wolves', acts: true },
+  villager: { id: 'villager', team: 'village', acts: false },
+  seer: { id: 'seer', team: 'village', acts: true },
+  doctor: { id: 'doctor', team: 'village', acts: true },
+  hunter: { id: 'hunter', team: 'village', acts: false },
+  witch: { id: 'witch', team: 'village', acts: true },
 };
 
 export const ROLE_ORDER: Role[] = ['werewolf', 'seer', 'doctor', 'witch', 'hunter', 'villager'];
@@ -84,12 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   revealOnDeath: true,
 };
 
-export const PRESETS: Record<Preset, { name: string; blurb: string }> = {
-  classic: { name: 'Classic', blurb: 'Wolves, a Seer and a Doctor. The original ritual.' },
-  strategic: { name: 'Strategic', blurb: 'Adds the Hunter, and the Witch at eight or more.' },
-  chaotic: { name: 'Chaotic', blurb: 'Every power in play and an extra wolf at large tables.' },
-  custom: { name: 'Custom', blurb: 'Set each role by hand.' },
-};
+export const PRESET_ORDER: Preset[] = ['classic', 'strategic', 'chaotic', 'custom'];
 
 function wolvesFor(n: number) {
   if (n >= 12) return 3;
@@ -115,15 +60,15 @@ export function composition(settings: Settings, n: number): Record<Role, number>
   return { ...base, villager: Math.max(0, n - specials) };
 }
 
-/** Returns an error message if the composition cannot start a fair game. */
-export function validateComposition(settings: Settings, n: number): string | null {
-  if (n < MIN_PLAYERS) return `At least ${MIN_PLAYERS} players are needed.`;
-  if (n > MAX_PLAYERS) return `At most ${MAX_PLAYERS} players can sit at the table.`;
+/** Returns a message key (with parameters) if the composition cannot start a fair game. */
+export function validateComposition(settings: Settings, n: number): Msg | null {
+  if (n < MIN_PLAYERS) return { key: 'comp.tooFew', params: { count: MIN_PLAYERS } };
+  if (n > MAX_PLAYERS) return { key: 'comp.tooMany', params: { count: MAX_PLAYERS } };
   const c = composition(settings, n);
   const specials = SPECIAL_ROLES.reduce((s, r) => s + c[r], 0);
-  if (specials > n) return 'There are more special roles than players.';
-  if (c.werewolf < 1) return 'At least one werewolf must prowl.';
-  if (c.werewolf * 2 >= n) return 'Wolves would already hold the village. Add players or remove a wolf.';
+  if (specials > n) return { key: 'comp.tooManyRoles' };
+  if (c.werewolf < 1) return { key: 'comp.noWolf' };
+  if (c.werewolf * 2 >= n) return { key: 'comp.wolvesWin' };
   return null;
 }
 
@@ -140,5 +85,7 @@ export const BOT_NAMES = [
   'Thaddeus', 'Vesper', 'Wilhelmina', 'Corvin', 'Isolde', 'Lenore',
 ];
 
-export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
-export const roman = (n: number) => ROMAN[n] ?? String(n);
+export const BOT_NAMES_AR = [
+  'ليلى', 'سهيل', 'نجوى', 'قمر', 'زياد', 'رغد', 'فارس', 'سلمى', 'نزار', 'هالة', 'بدر',
+  'عبير', 'وضّاح', 'سُهى', 'كنان', 'دانة', 'يزن', 'لمى', 'غيث', 'نور', 'مهنّد', 'ميساء',
+];

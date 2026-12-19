@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Emblem } from '../../../shared/types';
+import { useT } from '../../i18n';
 import { hostNow } from '../../store/game';
 import { useUI } from '../../store/ui';
 import { EmblemIcon } from '../icons/Icons';
@@ -49,6 +50,7 @@ export function Modal({
   open, onClose, title, children, wide = false,
 }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { t } = useT();
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
@@ -76,7 +78,7 @@ export function Modal({
           >
             <div className="sticky top-0 z-10 flex items-center justify-between px-6 pt-5 pb-3 glass border-x-0 border-t-0">
               <h2 className="font-serif text-lg tracking-wide">{title}</h2>
-              <button aria-label="Close" onClick={onClose} className="grid place-items-center size-11 -mr-2 rounded-xl text-dim hover:text-ink hover:bg-white/5">
+              <button aria-label={t('ui.close')} onClick={onClose} className="grid place-items-center size-11 -me-2 rounded-xl text-dim hover:text-ink hover:bg-white/5">
                 <X size={18} />
               </button>
             </div>
@@ -100,7 +102,7 @@ export function Toasts() {
           <motion.button
             key={t.id} layout onClick={() => dismiss(t.id)}
             initial={{ opacity: 0, y: -12, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.97 }}
-            className={`pointer-events-auto glass rounded-2xl px-4 py-3 text-left text-sm shadow-[var(--shadow)] ${tone[t.tone]}`}
+            className={`pointer-events-auto glass rounded-2xl px-4 py-3 text-start text-sm shadow-[var(--shadow)] ${tone[t.tone]}`}
           >
             {t.text}
           </motion.button>
@@ -126,14 +128,15 @@ export function useCountdown(endsAt: number | null, startedAt: number) {
 
 export function TimerRing({ endsAt, startedAt, size = 44 }: { endsAt: number | null; startedAt: number; size?: number }) {
   const { secs, frac } = useCountdown(endsAt, startedAt);
+  const { t } = useT();
   const r = size / 2 - 3;
   const c = 2 * Math.PI * r;
   const urgent = secs != null && secs <= 10;
   const label = secs == null ? '—' : secs >= 60 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : String(secs);
   return (
     <div className={`relative grid place-items-center ${urgent ? 'animate-pulse-glow' : ''}`} style={{ width: size, height: size }}
-      role="timer" aria-label={secs == null ? 'No timer' : `${secs} seconds left`}>
-      <svg width={size} height={size} className="-rotate-90 absolute inset-0">
+      role="timer" aria-label={secs == null ? t('ui.noTimer') : t('ui.secondsLeft', { count: secs })}>
+      <svg width={size} height={size} className="-rotate-90 rtl:scale-y-[-1] absolute inset-0">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line-2)" strokeWidth="2" />
         <circle
           cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="2.5" strokeLinecap="round"
@@ -160,7 +163,7 @@ export function Toggle({ checked, onChange, label, hint, disabled }: {
         role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}
         className={`relative shrink-0 h-7 w-12 rounded-full border transition ${checked ? 'bg-accent/90 border-accent' : 'bg-white/5 border-line2'}`}
       >
-        <span className={`absolute top-0.5 size-5.5 rounded-full transition-all ${checked ? 'left-6 bg-accent-ink' : 'left-0.5 bg-dim'}`} />
+        <span className={`absolute top-0.5 size-5.5 rounded-full transition-all ${checked ? 'start-6 bg-accent-ink' : 'start-0.5 bg-dim'}`} />
       </button>
     </label>
   );
@@ -186,12 +189,13 @@ export function Segmented<T extends string>({ value, options, onChange, disabled
 export function Stepper({ value, min, max, onChange, disabled, label }: {
   value: number; min: number; max: number; onChange: (v: number) => void; disabled?: boolean; label: string;
 }) {
+  const { t } = useT();
   return (
     <div className="flex items-center gap-1" aria-label={label}>
-      <button aria-label={`Fewer ${label}`} disabled={disabled || value <= min} onClick={() => onChange(value - 1)}
+      <button aria-label={t('ui.fewer', { what: label })} disabled={disabled || value <= min} onClick={() => onChange(value - 1)}
         className="size-9 rounded-lg border border-line2 text-dim hover:text-ink disabled:opacity-30">−</button>
       <span className="w-7 text-center font-mono tabular">{value}</span>
-      <button aria-label={`More ${label}`} disabled={disabled || value >= max} onClick={() => onChange(value + 1)}
+      <button aria-label={t('ui.more', { what: label })} disabled={disabled || value >= max} onClick={() => onChange(value + 1)}
         className="size-9 rounded-lg border border-line2 text-dim hover:text-ink disabled:opacity-30">+</button>
     </div>
   );
@@ -203,6 +207,7 @@ export function Slider({ value, min, max, step = 5, onChange, disabled, label, u
   const [local, setLocal] = useState(value);
   useEffect(() => setLocal(value), [value]);
   const pct = ((local - min) / (max - min)) * 100;
+  const { dir } = useT();
   return (
     <label className="block py-2">
       <span className="flex justify-between text-sm">
@@ -219,7 +224,7 @@ export function Slider({ value, min, max, step = 5, onChange, disabled, label, u
           [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full
           [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:-mt-2 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-accent [&::-webkit-slider-thumb]:border-4 [&::-webkit-slider-thumb]:border-[var(--card)]
           [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-accent [&::-moz-range-thumb]:border-0 [&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-[var(--line-2)]"
-        style={{ ['--p' as string]: `${pct}%`, background: `linear-gradient(to right, var(--accent) ${pct}%, var(--line-2) ${pct}%) center / 100% 4px no-repeat` }}
+        style={{ ['--p' as string]: `${pct}%`, background: `linear-gradient(to ${dir === 'rtl' ? 'left' : 'right'}, var(--accent) ${pct}%, var(--line-2) ${pct}%) center / 100% 4px no-repeat` }}
       />
     </label>
   );

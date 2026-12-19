@@ -28,8 +28,9 @@ export class SocketTransport implements Transport {
   private last: PlayerView | null = null;
   private session: OnlineSession;
 
-  private constructor(private socket: Socket, session: OnlineSession) {
+  private constructor(private socket: Socket, session: OnlineSession, first: PlayerView | null) {
     this.session = session;
+    this.last = first;
     socket.on('view', (v: PlayerView) => {
       this.last = v;
       for (const cb of this.viewers) cb(v);
@@ -58,14 +59,26 @@ export class SocketTransport implements Transport {
         reject(new Error('Could not reach the Nocturne server. Is it running?'));
       });
     });
-    const r = (await socket.timeout(6000).emitWithAck(event, payload)) as JoinAck;
+    // The server sends the first view just before it acknowledges the request,
+    // so listen before asking, or the table never appears until something changes.
+    let first: PlayerView | null = null;
+    const early = (v: PlayerView) => (first = v);
+    socket.on('view', early);
+    let r: JoinAck;
+    try {
+      r = (await socket.timeout(6000).emitWithAck(event, payload)) as JoinAck;
+    } catch {
+      socket.close();
+      throw new Error('The Nocturne server did not answer. Try again.');
+    }
+    socket.off('view', early);
     if (!r.ok) {
       socket.close();
       throw new Error(r.error);
     }
     const session = { url, code: r.code, token: r.token };
     localStorage.setItem(KEY, JSON.stringify(session));
-    return new SocketTransport(socket, session);
+    return new SocketTransport(socket, session, first);
   }
 
   static create(profile: Profile) {

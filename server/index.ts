@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { Server, type Socket } from 'socket.io';
 import { GameHost } from '../shared/host';
+import { AUTH_ENABLED, currentUser, handleAuth, type User } from './auth';
 import { EMBLEMS, type Command, type Emblem } from '../shared/types';
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -19,6 +20,7 @@ const IDLE_ROOM_MS = 30 * 60 * 1000;
 interface Room {
   host: GameHost;
   tokens: Map<string, string>; // token -> playerId
+  owners: Map<string, string>; // playerId -> Google account id (when sign-in is on)
   sockets: Map<string, Set<Socket>>; // playerId -> sockets
   emptySince: number | null;
 }
@@ -45,7 +47,7 @@ function broadcast(room: Room) {
 
 function makeRoom(code: string, hostId: string, name: string, emblem: Emblem): Room {
   const host = GameHost.create(code, { id: hostId, name, emblem });
-  const room: Room = { host, tokens: new Map(), sockets: new Map(), emptySince: null };
+  const room: Room = { host, tokens: new Map(), owners: new Map(), sockets: new Map(), emptySince: null };
   host.subscribe(() => broadcast(room));
   host.start();
   rooms.set(code, room);
@@ -67,10 +69,21 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.ico': 'image/x-icon',
 };
-const http = createServer((req, res) => {
+const http = createServer(async (req, res) => {
   if (req.url === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+    return;
+  }
+  if (await handleAuth(req, res)) return;
+  // Everything else needs a signed-in Google account (when sign-in is configured).
+  if (AUTH_ENABLED && !currentUser(req)) {
+    if (req.method === 'GET' && !(req.url ?? '').startsWith('/assets/')) {
+      res.writeHead(302, { location: `/login?next=${encodeURIComponent(req.url ?? '/')}`, 'cache-control': 'no-store' });
+    } else {
+      res.writeHead(401, { 'cache-control': 'no-store' });
+    }
+    res.end();
     return;
   }
   if (!existsSync(DIST)) {
@@ -87,7 +100,17 @@ const http = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 
-const io = new Server(http, { cors: { origin: true } });
+// Same-origin only once sign-in is on; the open dev setup allows the Vite port.
+const io = new Server(http, AUTH_ENABLED ? {} : { cors: { origin: true } });
+
+io.use((socket, next) => {
+  const user = currentUser(socket.request);
+  if (AUTH_ENABLED && !user) return next(new Error('unauthorized'));
+  socket.data.user = user;
+  next();
+});
+
+const ownerOf = (socket: Socket) => (socket.data.user as User | null)?.sub ?? '';
 
 io.on('connection', (socket) => {
   socket.on('create', (p: { name?: unknown; emblem?: unknown }, ack) => {
@@ -96,6 +119,7 @@ io.on('connection', (socket) => {
     const room = makeRoom(code, id, asName(p?.name) || 'Host', asEmblem(p?.emblem));
     const t = token();
     room.tokens.set(t, id);
+    room.owners.set(id, ownerOf(socket));
     bind(room, socket, id);
     ack?.({ ok: true, code, token: t, playerId: id });
   });
@@ -108,6 +132,7 @@ io.on('connection', (socket) => {
     if (err) return ack?.({ ok: false, error: err });
     const t = token();
     room.tokens.set(t, id);
+    room.owners.set(id, ownerOf(socket));
     bind(room, socket, id);
     ack?.({ ok: true, code: room.host.state.code, token: t, playerId: id });
   });
@@ -117,6 +142,10 @@ io.on('connection', (socket) => {
     const id = room?.tokens.get(String(p?.token ?? ''));
     if (!room || !id || !room.host.state.players.some((x) => x.id === id)) {
       return ack?.({ ok: false, error: 'That game has ended or your seat is gone.' });
+    }
+    // A seat can only be reclaimed by the Google account that took it.
+    if (AUTH_ENABLED && room.owners.get(id) !== ownerOf(socket)) {
+      return ack?.({ ok: false, error: 'That seat belongs to another account.' });
     }
     bind(room, socket, id);
     ack?.({ ok: true, code: room.host.state.code, token: String(p.token), playerId: id });
@@ -162,4 +191,7 @@ setInterval(() => {
   }
 }, 60_000);
 
-http.listen(PORT, '0.0.0.0', () => console.log(`🌙 Nocturne server on http://localhost:${PORT}`));
+http.listen(PORT, '0.0.0.0', () => {
+  console.log(`🌙 Nocturne server on http://localhost:${PORT}`);
+  console.log(AUTH_ENABLED ? '🔒 Google sign-in is required.' : '🔓 Google sign-in is off (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to require it).');
+});

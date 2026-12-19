@@ -15,6 +15,7 @@ import { LogPanel, NotesAndLog, NotesPanel } from '../components/game/Sidebar';
 import { RoleIcon, Sigil } from '../components/icons/Icons';
 import { Button, Modal, TimerRing, Toggle } from '../components/ui/primitives';
 import { useAction } from '../lib/actions';
+import { useMe } from '../lib/auth';
 import { sounds, unlockAudio } from '../lib/sound';
 import { useGame } from '../store/game';
 import { useNotes } from '../store/notes';
@@ -102,6 +103,7 @@ function GameMenu({ view }: { view: PlayerView }) {
   const leave = useGame((s) => s.leave);
   const kind = useGame((s) => s.transport?.kind);
   const [copied, setCopied] = useState(false);
+  const me = useMe();
   const invite = `${location.origin}${location.pathname}?room=${view.code}`;
   return (
     <Modal open={menu} onClose={() => setMenu(false)} title="Table">
@@ -113,6 +115,12 @@ function GameMenu({ view }: { view: PlayerView }) {
         </button>
       )}
       <Toggle label="Parchment daylight" hint="A light paper theme for the day phases." checked={parchment} onChange={setParchment} />
+      {me && (
+        <p className="mt-3 text-sm text-dim flex items-center justify-between gap-3">
+          <span className="truncate">Signed in as {me.email}</span>
+          <a href="/auth/logout" className="text-accent hover:underline shrink-0">Sign out</a>
+        </p>
+      )}
       <div className="mt-5 pt-4 border-t border-line flex justify-end">
         <Button variant="danger" onClick={() => (setMenu(false), leave())}><LogOut size={16} /> Leave the table</Button>
       </div>

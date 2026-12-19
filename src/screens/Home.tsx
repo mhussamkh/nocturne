@@ -1,9 +1,10 @@
 import { motion } from 'motion/react';
-import { BookOpen, Bot, Globe, LogIn, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Bot, Globe, LogIn, LogOut, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EMBLEMS } from '../../shared/types';
 import { EmblemIcon, Sigil } from '../components/icons/Icons';
 import { Button } from '../components/ui/primitives';
+import { useMe } from '../lib/auth';
 import { unlockAudio } from '../lib/sound';
 import { ONLINE_ENABLED } from '../net/transport';
 import { useGame } from '../store/game';
@@ -17,7 +18,13 @@ export function Home() {
   const setMuted = useUI((s) => s.setMuted);
   const { playSolo, hostOnline, joinOnline, busy, error, clearError } = useGame();
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 4) ?? '');
+  const me = useMe();
   const name = profile.name.trim();
+
+  // First visit after signing in: seat them under their Google first name.
+  useEffect(() => {
+    if (me?.given && !useUI.getState().profile.name.trim()) setProfile({ ...useUI.getState().profile, name: me.given.slice(0, 18) });
+  }, [me, setProfile]);
   const p = { name: name || 'Wanderer', emblem: profile.emblem };
 
   useEffect(() => {
@@ -35,7 +42,20 @@ export function Home() {
 
   return (
     <div className="h-full overflow-y-auto scroll-thin safe-top safe-bottom">
-      <div className="absolute top-[calc(env(safe-area-inset-top)+12px)] right-3 flex gap-1">
+      <div className="absolute top-[calc(env(safe-area-inset-top)+12px)] right-3 flex items-center gap-1">
+        {me && (
+          <span className="flex items-center gap-2 h-9 pl-1.5 pr-1 rounded-full border border-line text-[13px] text-dim mr-1" title={me.email}>
+            {me.picture ? (
+              <img src={me.picture} alt="" referrerPolicy="no-referrer" className="size-6 rounded-full" />
+            ) : (
+              <span className="grid place-items-center size-6 rounded-full bg-accent/15 text-accent text-xs">{me.name.slice(0, 1)}</span>
+            )}
+            <span className="hidden sm:inline max-w-40 truncate">{me.email}</span>
+            <a href="/auth/logout" className="flex items-center gap-1 h-7 px-2 rounded-full hover:bg-white/5 hover:text-ink" aria-label="Sign out">
+              <LogOut size={14} /> <span className="sr-only sm:not-sr-only">Sign out</span>
+            </a>
+          </span>
+        )}
         <Button variant="subtle" size="sm" aria-label={muted ? 'Turn sound on' : 'Mute sound'} onClick={() => (unlockAudio(), setMuted(!muted))}>
           {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
         </Button>

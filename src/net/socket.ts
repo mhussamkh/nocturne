@@ -1,5 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import type { Command, PlayerView } from '../../shared/types';
+import { goToSignIn } from '../lib/auth';
 import { serverUrl, type ConnStatus, type Profile, type SendResult, type Transport } from './transport';
 
 const KEY = 'nocturne:online';
@@ -36,6 +37,7 @@ export class SocketTransport implements Transport {
       for (const cb of this.viewers) cb(v);
     });
     socket.on('disconnect', () => this.status('reconnecting'));
+    socket.on('connect_error', (err) => err.message === 'unauthorized' && goToSignIn());
     socket.io.on('reconnect', async () => {
       const r = (await socket.emitWithAck('resume', { code: this.session.code, token: this.session.token })) as JoinAck;
       if (r.ok) this.status('live');
@@ -54,9 +56,12 @@ export class SocketTransport implements Transport {
     const socket = io(url, { transports: ['websocket', 'polling'], reconnectionDelayMax: 4000, timeout: 6000 });
     await new Promise<void>((resolve, reject) => {
       socket.once('connect', () => resolve());
-      socket.once('connect_error', () => {
+      socket.once('connect_error', (err) => {
         socket.close();
-        reject(new Error('Could not reach the Nocturne server. Is it running?'));
+        if (err.message === 'unauthorized') {
+          goToSignIn();
+          reject(new Error('Please sign in to play online.'));
+        } else reject(new Error('Could not reach the Nocturne server. Is it running?'));
       });
     });
     // The server sends the first view just before it acknowledges the request,

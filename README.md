@@ -50,6 +50,33 @@ npm run typecheck
 npm run simulate -- 400   # plays 400 all-bot games through the real engine and checks every view for leaks
 ```
 
+## Google sign-in
+
+When `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set, every page and every game connection requires a Google account. Without them the site is open, which is how local development runs.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `GOOGLE_CLIENT_ID` | yes | OAuth client ID ("Web application" type) |
+| `GOOGLE_CLIENT_SECRET` | yes | That client's secret: set it in your host's dashboard, never in code |
+| `PUBLIC_URL` | recommended | e.g. `https://your-app.up.railway.app`, used to build the callback URL |
+| `ALLOWED_EMAILS` | no | Guest list: `a@gmail.com, b@gmail.com, @yourfamily.org`. Leave empty to let any Google account in |
+| `SESSION_SECRET` | no | Signs session cookies. Defaults to a key derived from the client secret |
+
+**Setting up the Google client**
+1. In Google Cloud Console, open **Google Auth Platform** and click **Get started**. Choose **External** for the audience.
+2. Go to **Clients** → **Create client** → **Web application**, and add:
+   - Authorized JavaScript origin: `https://<your domain>`
+   - Authorized redirect URI: `https://<your domain>/auth/google/callback`
+3. Copy the client ID and secret into your host's environment variables.
+4. Under **Audience**, publish the app so anyone can sign in. While it's in Testing, only the test users you list can.
+
+How it works:
+- **Sign-in:** Google sign-in uses the authorization-code flow with PKCE. The session is a signed, HttpOnly, SameSite=Lax cookie that lasts 30 days, so no database is needed.
+- **Invite links:** an invite link such as `/?room=ABCD` survives the trip through the sign-in page.
+- **Seats:** an online seat can only be reclaimed by the Google account that took it.
+
+`npm run test:auth` runs 30 end-to-end checks of the flow against a stand-in for Google's token endpoint.
+
 ## Architecture
 
 ```

@@ -1,0 +1,165 @@
+// ─────────────────────────────────────────────────────────────
+// Nocturne server: Socket.io rooms around the shared GameHost.
+// Each socket only ever receives viewFor(itsPlayer) — the full
+// GameState never leaves this process.
+// ─────────────────────────────────────────────────────────────
+import { randomBytes } from 'node:crypto';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { Server, type Socket } from 'socket.io';
+import { GameHost } from '../shared/host';
+import { EMBLEMS, type Command, type Emblem } from '../shared/types';
+
+const PORT = Number(process.env.PORT ?? 3001);
+const DIST = resolve(process.cwd(), 'dist');
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const IDLE_ROOM_MS = 30 * 60 * 1000;
+
+interface Room {
+  host: GameHost;
+  tokens: Map<string, string>; // token -> playerId
+  sockets: Map<string, Set<Socket>>; // playerId -> sockets
+  emptySince: number | null;
+}
+const rooms = new Map<string, Room>();
+
+const token = () => randomBytes(18).toString('base64url');
+const pid = () => `p_${randomBytes(6).toString('hex')}`;
+function newCode() {
+  for (;;) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    if (!rooms.has(c)) return c;
+  }
+}
+const asEmblem = (e: unknown): Emblem => ((EMBLEMS as readonly unknown[]).includes(e) ? (e as Emblem) : 'moon');
+const asName = (n: unknown) => (typeof n === 'string' ? n : '').slice(0, 40);
+
+function broadcast(room: Room) {
+  for (const [playerId, set] of room.sockets) {
+    const v = room.host.viewFor(playerId);
+    for (const s of set) s.emit('view', v);
+  }
+}
+
+function makeRoom(code: string, hostId: string, name: string, emblem: Emblem): Room {
+  const host = GameHost.create(code, { id: hostId, name, emblem });
+  const room: Room = { host, tokens: new Map(), sockets: new Map(), emptySince: null };
+  host.subscribe(() => broadcast(room));
+  host.start();
+  rooms.set(code, room);
+  return room;
+}
+
+function bind(room: Room, socket: Socket, playerId: string) {
+  socket.data.code = room.host.state.code;
+  socket.data.playerId = playerId;
+  if (!room.sockets.has(playerId)) room.sockets.set(playerId, new Set());
+  room.sockets.get(playerId)!.add(socket);
+  room.emptySince = null;
+  room.host.setConnected(playerId, true);
+  socket.emit('view', room.host.viewFor(playerId));
+}
+
+// ── Static hosting of the built client (production) ─────────
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.ico': 'image/x-icon',
+};
+const http = createServer((req, res) => {
+  if (req.url === '/healthz') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+    return;
+  }
+  if (!existsSync(DIST)) {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('Nocturne server is running. Start the client with `npm run dev`.');
+    return;
+  }
+  const url = decodeURIComponent((req.url ?? '/').split('?')[0]);
+  let file = normalize(join(DIST, url));
+  if (!file.startsWith(DIST) || !existsSync(file) || statSync(file).isDirectory()) file = join(DIST, 'index.html');
+  // Hashed build assets can be cached forever; index.html must always be fresh.
+  const cache = file.includes(`${DIST}/assets/`) ? 'public, max-age=31536000, immutable' : 'no-cache';
+  res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': cache });
+  createReadStream(file).pipe(res);
+});
+
+const io = new Server(http, { cors: { origin: true } });
+
+io.on('connection', (socket) => {
+  socket.on('create', (p: { name?: unknown; emblem?: unknown }, ack) => {
+    const code = newCode();
+    const id = pid();
+    const room = makeRoom(code, id, asName(p?.name) || 'Host', asEmblem(p?.emblem));
+    const t = token();
+    room.tokens.set(t, id);
+    bind(room, socket, id);
+    ack?.({ ok: true, code, token: t, playerId: id });
+  });
+
+  socket.on('join', (p: { code?: unknown; name?: unknown; emblem?: unknown }, ack) => {
+    const room = rooms.get(String(p?.code ?? '').toUpperCase());
+    if (!room) return ack?.({ ok: false, error: 'No table with that code.' });
+    const id = pid();
+    const err = room.host.join(id, asName(p?.name) || 'Stranger', asEmblem(p?.emblem));
+    if (err) return ack?.({ ok: false, error: err });
+    const t = token();
+    room.tokens.set(t, id);
+    bind(room, socket, id);
+    ack?.({ ok: true, code: room.host.state.code, token: t, playerId: id });
+  });
+
+  socket.on('resume', (p: { code?: unknown; token?: unknown }, ack) => {
+    const room = rooms.get(String(p?.code ?? '').toUpperCase());
+    const id = room?.tokens.get(String(p?.token ?? ''));
+    if (!room || !id || !room.host.state.players.some((x) => x.id === id)) {
+      return ack?.({ ok: false, error: 'That game has ended or your seat is gone.' });
+    }
+    bind(room, socket, id);
+    ack?.({ ok: true, code: room.host.state.code, token: String(p.token), playerId: id });
+  });
+
+  socket.on('cmd', (cmd: Command, ack) => {
+    const room = rooms.get(socket.data.code);
+    if (!room || !socket.data.playerId || !cmd || typeof cmd !== 'object') return ack?.({ ok: false, error: 'Not seated.' });
+    ack?.(room.host.dispatch(socket.data.playerId, cmd));
+  });
+
+  socket.on('leave', () => {
+    const room = rooms.get(socket.data.code);
+    const id = socket.data.playerId as string | undefined;
+    if (!room || !id) return;
+    room.sockets.get(id)?.delete(socket);
+    for (const [t, p] of room.tokens) if (p === id) room.tokens.delete(t);
+    if (room.host.state.phase === 'lobby') room.host.leave(id);
+    else room.host.setConnected(id, false);
+    socket.data.playerId = undefined;
+  });
+
+  socket.on('disconnect', () => {
+    const room = rooms.get(socket.data.code);
+    const id = socket.data.playerId as string | undefined;
+    if (!room || !id) return;
+    const set = room.sockets.get(id);
+    set?.delete(socket);
+    if (!set?.size) {
+      room.sockets.delete(id);
+      room.host.setConnected(id, false);
+    }
+    if (!room.sockets.size) room.emptySince = Date.now();
+  });
+});
+
+setInterval(() => {
+  for (const [code, room] of rooms) {
+    if (room.emptySince && Date.now() - room.emptySince > IDLE_ROOM_MS) {
+      room.host.stop();
+      rooms.delete(code);
+    }
+  }
+}, 60_000);
+
+http.listen(PORT, '0.0.0.0', () => console.log(`🌙 Nocturne server on http://localhost:${PORT}`));

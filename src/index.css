@@ -1,0 +1,220 @@
+@import '@fontsource/cinzel/latin-500.css';
+@import '@fontsource/cinzel/latin-700.css';
+@import '@fontsource/cormorant-garamond/latin-500.css';
+@import '@fontsource/cormorant-garamond/latin-500-italic.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/jetbrains-mono/latin-500.css';
+@import 'tailwindcss';
+
+/* ── Palettes: the whole UI reads these, so a phase swap re-tints everything ── */
+:root,
+[data-theme='night'] {
+  --bg: #0b0e14;
+  --bg-2: #0f131c;
+  --card: #151b26;
+  --card-2: #1b2331;
+  --ink: #eae6df;
+  --ink-dim: rgb(234 230 223 / 0.64);
+  --ink-faint: rgb(234 230 223 / 0.4);
+  --accent: #d4af37;
+  --accent-ink: #0b0e14;
+  --danger: #b33a3b;
+  --danger-deep: #9e2a2b;
+  --good: #7fa88a;
+  --line: rgb(255 255 255 / 0.08);
+  --line-2: rgb(255 255 255 / 0.14);
+  --glass: rgb(21 27 38 / 0.72);
+  --shadow: 0 18px 50px -20px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
+}
+[data-theme='day'] {
+  --bg: #1c222d;
+  --bg-2: #222938;
+  --card: #262e3d;
+  --card-2: #2d3748;
+  --ink: #efe9df;
+  --ink-dim: rgb(239 233 223 / 0.68);
+  --ink-faint: rgb(239 233 223 / 0.42);
+  --accent: #c68b59;
+  --accent-ink: #1c222d;
+  --glass: rgb(38 46 61 / 0.7);
+  --line: rgb(255 255 255 / 0.09);
+  --line-2: rgb(255 255 255 / 0.16);
+}
+[data-theme='parchment'] {
+  --bg: #f4f1ea;
+  --bg-2: #ece6da;
+  --card: #fbf9f4;
+  --card-2: #f1ebdf;
+  --ink: #1e1e24;
+  --ink-dim: rgb(30 30 36 / 0.68);
+  --ink-faint: rgb(30 30 36 / 0.45);
+  --accent: #9a6332;
+  --accent-ink: #fbf9f4;
+  --danger: #9e2a2b;
+  --good: #3f6e4c;
+  --line: rgb(30 30 36 / 0.1);
+  --line-2: rgb(30 30 36 / 0.18);
+  --glass: rgb(251 249 244 / 0.78);
+  --shadow: 0 18px 40px -22px rgb(60 40 20 / 0.45);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg2: var(--bg-2);
+  --color-card: var(--card);
+  --color-card2: var(--card-2);
+  --color-ink: var(--ink);
+  --color-dim: var(--ink-dim);
+  --color-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+  --color-blood: var(--danger-deep);
+  --color-good: var(--good);
+  --color-line: var(--line);
+  --color-line2: var(--line-2);
+  --font-serif: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow: hidden;
+  transition: background-color 1.4s ease, color 1.4s ease;
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+input,
+textarea,
+select {
+  font-size: 16px; /* no iOS zoom on focus */
+}
+::selection {
+  background: color-mix(in oklab, var(--accent) 40%, transparent);
+}
+
+@layer components {
+  .glass {
+    background: var(--glass);
+    backdrop-filter: blur(16px) saturate(120%);
+    -webkit-backdrop-filter: blur(16px) saturate(120%);
+    border: 1px solid var(--line);
+  }
+  .panel {
+    background: color-mix(in oklab, var(--card) 86%, transparent);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+  .hairline {
+    border-color: var(--line);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .eyebrow {
+    font-family: var(--font-serif);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+  }
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .gold-text {
+    background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 55%, white) 0%, var(--accent) 55%, color-mix(in oklab, var(--accent) 70%, black) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Card flip */
+.flip {
+  perspective: 1200px;
+}
+.flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back {
+  transform: rotateY(180deg);
+}
+
+/* Ambient motion */
+@keyframes drift {
+  from { transform: translate3d(-4%, 0, 0); }
+  to { transform: translate3d(4%, -2%, 0); }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes pulse-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 8px color-mix(in oklab, var(--accent) 70%, transparent)); }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+.animate-drift { animation: drift 38s ease-in-out infinite alternate; }
+.animate-twinkle { animation: twinkle 5s ease-in-out infinite; }
+.animate-pulse-glow { animation: pulse-glow 1.4s ease-in-out infinite; }
+.animate-breathe { animation: breathe 5s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

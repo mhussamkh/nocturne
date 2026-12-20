@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Command, Params, PlayerView } from '../../shared/types';
 import { t as tx, translateMsg, useLang, type Lang } from '../i18n';
+import { fetchMe } from '../lib/auth';
 import { LocalTransport } from '../net/local';
 import { SocketTransport, savedOnlineSession } from '../net/socket';
 import type { ConnStatus, Profile, SendResult, Transport } from '../net/transport';
@@ -14,7 +15,7 @@ interface GameStore {
   error: { key: string; params?: Params } | null;
   /** serverNow - Date.now() at the last view, so timers agree across devices. */
   offset: number;
-  playSolo(profile: Profile, lang?: Lang): void;
+  playSolo(profile: Profile, lang?: Lang): Promise<void>;
   hostOnline(profile: Profile, lang?: Lang): Promise<void>;
   joinOnline(code: string, profile: Profile): Promise<void>;
   resume(): Promise<boolean>;
@@ -57,7 +58,11 @@ export const useGame = create<GameStore>((set, get) => {
     busy: false,
     error: null,
     offset: 0,
-    playSolo: (profile, lang) => attach(LocalTransport.create(profile, lang)),
+    async playSolo(profile, lang) {
+      // Solo runs in this tab, so take the photo from the signed-in account here.
+      const me = profile.usePhoto !== false ? await fetchMe() : null;
+      attach(LocalTransport.create(profile, lang, me?.picture));
+    },
     hostOnline: (profile) => run(() => SocketTransport.create(profile)),
     joinOnline: (code, profile) => run(() => SocketTransport.join(code, profile)),
     async resume() {

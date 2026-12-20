@@ -55,6 +55,7 @@ export function viewFor(s: GameState, viewerId: string, now: number): PlayerView
       id: p.id,
       name: p.name,
       emblem: p.emblem,
+      photo: p.photo ?? null,
       isBot: p.isBot,
       connected: p.connected,
       alive: p.alive,

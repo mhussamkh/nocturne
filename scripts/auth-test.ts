@@ -9,7 +9,8 @@ const ok = (c: boolean, m: string) => { c ? pass++ : failN++; console.log(c ? ' 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const now = () => Math.floor(Date.now() / 1000);
 const tokens: Record<string, object> = {
-  good: { iss: 'https://accounts.google.com', aud: CID, sub: '111', email: 'hussam@gmail.com', email_verified: true, name: 'Hussam Al Khatib', given_name: 'Hussam', exp: now() + 3600 },
+  good: { iss: 'https://accounts.google.com', aud: CID, sub: '111', email: 'hussam@gmail.com', email_verified: true, name: 'Hussam Al Khatib', given_name: 'Hussam', picture: 'https://lh3.googleusercontent.com/a/ACg8ocK-test=s96-c', exp: now() + 3600 },
+  badpic: { iss: 'https://accounts.google.com', aud: CID, sub: '666', email: 'p@gmail.com', email_verified: true, name: 'Pix', given_name: 'Pix', picture: 'https://evil.example/track.gif', exp: now() + 3600 },
   other: { iss: 'https://accounts.google.com', aud: CID, sub: '222', email: 'rima@family.org', email_verified: true, name: 'Rima K', given_name: 'Rima', exp: now() + 3600 },
   badaud: { iss: 'https://accounts.google.com', aud: 'someone-else', sub: '333', email: 'x@gmail.com', email_verified: true, exp: now() + 3600 },
   unverified: { iss: 'https://accounts.google.com', aud: CID, sub: '444', email: 'y@gmail.com', email_verified: false, exp: now() + 3600 },
@@ -105,10 +106,27 @@ ok(out.headers.get('location') === '/login' && /nct_session=;.*Max-Age=0/.test(o
 { const { err, s } = await sock(3302); ok(err === 'unauthorized', 'game connection refused without sign-in'); s.close(); }
 const a = await sock(3302, s1.session);
 ok(a.err === null, 'game connection accepted when signed in');
-const created = await a.s.emitWithAck('create', { name: 'Hussam', emblem: 'moon' });
+const views: any[] = [];
+a.s.on('view', (v: any) => views.push(v));
+const created = await a.s.emitWithAck('create', { name: '', emblem: 'moon' });
 ok(created.ok && /^[A-Z]{4}$/.test(created.code), `room created (${created.code})`);
+await new Promise((r) => setTimeout(r, 150));
+const host = views.at(-1)?.players?.[0];
+ok(host?.name === 'Hussam', `name defaults to the Google first name (${host?.name})`);
+ok(host?.photo === 'https://lh3.googleusercontent.com/a/ACg8ocK-test=s96-c', 'photo comes from the Google account');
 const s2 = await signIn(3302, 'other');
 const b = await sock(3302, s2.session);
+const joined = await b.s.emitWithAck('join', { code: created.code, name: 'Night Owl', emblem: 'raven', usePhoto: false });
+await new Promise((r) => setTimeout(r, 150));
+const guest = views.at(-1)?.players?.find((x: any) => x.id === joined.playerId);
+ok(guest?.name === 'Night Owl' && guest?.photo === null, 'a typed name wins, and the photo can be switched off');
+const s3 = await signIn(3302, 'badpic');
+const c = await sock(3302, s3.session);
+const j3 = await c.s.emitWithAck('join', { code: created.code, emblem: 'rose' });
+await new Promise((r) => setTimeout(r, 150));
+const pix = views.at(-1)?.players?.find((x: any) => x.id === j3.playerId);
+ok(pix?.name === 'Pix' && pix?.photo === null, 'a photo from anywhere but Google is refused');
+c.s.close();
 const stolen = await b.s.emitWithAck('resume', { code: created.code, token: created.token });
 ok(!stolen.ok && stolen.error === 'err.seatOther', 'another account cannot take over your seat');
 const a2 = await sock(3302, s1.session);

@@ -32,16 +32,28 @@ interface UIStore {
   howTo: boolean;
   menu: boolean;
   toasts: Toast[];
-  profile: { name: string; emblem: Emblem };
+  profile: Profile;
   setMuted(v: boolean): void;
   setParchment(v: boolean): void;
   setTab(t: Tab): void;
   setHowTo(v: boolean): void;
   setMenu(v: boolean): void;
-  setProfile(p: { name: string; emblem: Emblem }): void;
+  setProfile(p: Profile): void;
   toast(text: string, tone?: Tone): void;
   dismiss(id: number): void;
 }
+
+/**
+ * nameCustom: the player typed their own name, so the Google name no longer replaces it.
+ * usePhoto: show the Google account photo instead of the emblem.
+ */
+export interface Profile {
+  name: string;
+  emblem: Emblem;
+  usePhoto: boolean;
+  nameCustom: boolean;
+}
+const DEFAULT_PROFILE: Profile = { name: '', emblem: 'moon', usePhoto: true, nameCustom: false };
 
 let tid = 0;
 export const useUI = create<UIStore>((set, get) => ({
@@ -51,7 +63,8 @@ export const useUI = create<UIStore>((set, get) => ({
   howTo: false,
   menu: false,
   toasts: [],
-  profile: load('nocturne:profile', { name: '', emblem: 'moon' as Emblem }),
+  // Older saved profiles lack the newer fields; fill them in.
+  profile: { ...DEFAULT_PROFILE, ...load<Partial<Profile>>('nocturne:profile', {}) },
   setMuted: (muted) => (save('nocturne:muted', muted), set({ muted })),
   setParchment: (parchment) => (save('nocturne:parchment', parchment), set({ parchment })),
   setTab: (tab) => set({ tab }),

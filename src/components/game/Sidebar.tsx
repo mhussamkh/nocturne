@@ -50,7 +50,7 @@ export function NotesPanel({ view }: { view: PlayerView }) {
         return (
           <li key={p.id} className={`rounded-xl border border-line p-2 ${p.alive ? '' : 'opacity-50'}`}>
             <div className="flex items-center gap-2">
-              <Avatar emblem={p.emblem} size={26} dim={!p.alive} />
+              <Avatar emblem={p.emblem} photo={p.photo} size={26} dim={!p.alive} />
               <span className="flex-1 truncate text-[13px]">{p.name}</span>
               {btn('suspect', Skull, 'notes.suspect', 'border-danger/70 text-danger bg-danger/10')}
               {btn('trusted', ThumbsUp, 'notes.trust', 'border-good/70 text-good bg-good/10')}

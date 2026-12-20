@@ -89,8 +89,9 @@ How it works:
 - **Sign-in:** Google sign-in uses the authorization-code flow with PKCE. The session is a signed, HttpOnly, SameSite=Lax cookie that lasts 30 days, so no database is needed.
 - **Invite links:** an invite link such as `/?room=ABCD` survives the trip through the sign-in page.
 - **Seats:** an online seat can only be reclaimed by the Google account that took it.
+- **Name and photo:** signed-in players default to their Google first name and Google photo. Typing a different name keeps it, and a "Use my Google name" link restores it. The photo can be switched off on the home screen, and then the emblem is shown. Online, the server takes the photo from the signed-in account itself and accepts only Google's image host (`*.googleusercontent.com`), so nobody can show someone else's picture or an arbitrary image. Bots keep their emblems.
 
-`npm run test:auth` runs 33 end-to-end checks of the flow against a stand-in for Google's token endpoint.
+`npm run test:auth` runs 37 end-to-end checks of the flow against a stand-in for Google's token endpoint.
 
 ## Architecture
 

@@ -95,7 +95,7 @@ export function ChatPanel({ view, compact = false }: { view: PlayerView; compact
             const mine = m.from === view.you;
             return (
               <motion.div key={m.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2.5 items-start">
-                {p ? <Avatar emblem={p.emblem} size={28} dim={!p.alive} /> : <span className="size-7" />}
+                {p ? <Avatar emblem={p.emblem} photo={p.photo} size={28} dim={!p.alive} /> : <span className="size-7" />}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 text-[12px]">
                     <span className={mine ? 'text-accent' : 'text-ink/90 font-medium'}>{p?.name ?? t('chat.unknown')}</span>

@@ -34,7 +34,7 @@ const RUNOFF_S = 20;
 const SETTLE_MS = 3000;
 
 // ── Construction ────────────────────────────────────────────
-export function createGame(code: string, host: { id: string; name: string; emblem: Emblem }, now: number): GameState {
+export function createGame(code: string, host: { id: string; name: string; emblem: Emblem; photo?: string }, now: number): GameState {
   const s: GameState = {
     code,
     hostId: host.id,
@@ -70,13 +70,18 @@ export function createGame(code: string, host: { id: string; name: string; emble
   return s;
 }
 
+/** Only Google's own image host: no arbitrary URLs (tracking pixels, mixed content). */
+export function isPhotoUrl(url: string) {
+  return /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[\w\-./=~%]+$/i.test(url) && url.length < 600;
+}
+
 export function cleanName(raw: string) {
   return raw.replace(/\s+/g, ' ').trim().slice(0, 18);
 }
 
 export function addPlayer(
   s: GameState,
-  p: { id: string; name: string; emblem: Emblem; isBot: boolean },
+  p: { id: string; name: string; emblem: Emblem; isBot: boolean; photo?: string },
   now: number,
 ): string | null {
   if (s.phase !== 'lobby') return 'err.started';
@@ -90,6 +95,7 @@ export function addPlayer(
   }
   s.players.push({
     id: p.id, name, emblem: p.emblem, isBot: p.isBot, connected: true,
+    ...(p.photo && isPhotoUrl(p.photo) ? { photo: p.photo } : {}),
     alive: true, role: null, ready: false, joinedAt: now,
   });
   if (!p.isBot) pushChat(s, 'village', '', 'chat.seated', { name }, now);

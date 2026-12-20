@@ -107,7 +107,7 @@ function PlayerCard({ p, view, intent, compact }: CardProps) {
       </span>
 
       <span className="relative">
-        <Avatar emblem={p.emblem} size={compact ? 40 : 46} dim={!p.alive}
+        <Avatar emblem={p.emblem} photo={p.photo} size={compact ? 40 : 46} dim={!p.alive}
           ring={ally ? 'var(--danger)' : isYou ? 'color-mix(in oklab, var(--accent) 60%, transparent)' : undefined} />
         {!p.alive && <Skull size={14} className="absolute -bottom-1 -end-1 text-danger bg-[var(--card)] rounded-full p-0.5 box-content" aria-hidden />}
         {view.voteCounts && votes > 0 && (

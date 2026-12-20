@@ -42,8 +42,8 @@ export class LocalTransport implements Transport {
   private viewers = new Set<(v: PlayerView) => void>();
   private lastSaved = 0;
 
-  static create(profile: Profile, lang: 'en' | 'ar' = 'en') {
-    const host = GameHost.create(randomCode(), { id: YOU, ...profile });
+  static create(profile: Profile, lang: 'en' | 'ar' = 'en', photo?: string) {
+    const host = GameHost.create(randomCode(), { id: YOU, name: profile.name, emblem: profile.emblem, photo });
     host.dispatch(YOU, { type: 'fillBots', total: 7, lang });
     return new LocalTransport(host.state);
   }

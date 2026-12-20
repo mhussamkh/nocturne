@@ -72,7 +72,7 @@ export function Lobby({ view }: { view: PlayerView }) {
               {view.players.map((p) => (
                 <motion.li layout key={p.id} initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}
                   className={`relative flex items-center gap-2.5 p-2.5 rounded-xl border ${p.id === view.you ? 'border-accent/50 bg-accent/5' : 'border-line bg-black/10'}`}>
-                  <Avatar emblem={p.emblem} size={36} />
+                  <Avatar emblem={p.emblem} photo={p.photo} size={36} />
                   <span className="min-w-0">
                     <span className="block truncate text-sm">{p.name}{p.id === view.you && <span className="text-faint"> {t('lobby.you')}</span>}</span>
                     <span className="flex items-center gap-1 text-[11px] text-faint">

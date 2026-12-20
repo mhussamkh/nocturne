@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { EMBLEMS } from '../../shared/types';
 import { EmblemIcon, Sigil } from '../components/icons/Icons';
 import { LangSwitch } from '../components/LangSwitch';
-import { Button } from '../components/ui/primitives';
+import { Avatar, Button, Toggle } from '../components/ui/primitives';
 import { useT, type Key } from '../i18n';
 import { useMe } from '../lib/auth';
 import { unlockAudio } from '../lib/sound';
@@ -23,12 +23,16 @@ export function Home() {
   const me = useMe();
   const { t, lang } = useT();
   const name = profile.name.trim();
+  /** The default name: the Google first name (or full name) when signed in. */
+  const googleName = (me?.given || me?.name || '').trim().slice(0, 18);
 
-  // First visit after signing in: seat them under their Google first name.
+  // Until the player types a name of their own, they sit at the table under their Google name.
   useEffect(() => {
-    if (me?.given && !useUI.getState().profile.name.trim()) setProfile({ ...useUI.getState().profile, name: me.given.slice(0, 18) });
-  }, [me, setProfile]);
-  const p = { name: name || t('home.defaultName'), emblem: profile.emblem };
+    const cur = useUI.getState().profile;
+    if (googleName && !cur.nameCustom && cur.name !== googleName) setProfile({ ...cur, name: googleName });
+  }, [googleName, setProfile]);
+  const p = { name: name || googleName || t('home.defaultName'), emblem: profile.emblem, usePhoto: profile.usePhoto };
+  const photo = me?.picture && profile.usePhoto ? me.picture : null;
 
   useEffect(() => {
     if (error) {
@@ -39,7 +43,7 @@ export function Home() {
 
   const go = (fn: () => void) => {
     unlockAudio();
-    if (!name) setProfile({ ...profile, name: p.name });
+    if (!name) setProfile({ ...profile, name: p.name, nameCustom: !googleName });
     fn();
   };
 
@@ -93,14 +97,31 @@ export function Home() {
           <label className="block">
             <span className="eyebrow">{t('home.yourName')}</span>
             <input
-              id="player-name" value={profile.name} maxLength={18} autoComplete="nickname" placeholder={t('home.defaultName')}
-              onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+              id="player-name" value={profile.name} maxLength={18} autoComplete="nickname" placeholder={googleName || t('home.defaultName')}
+              onChange={(e) => setProfile({ ...profile, name: e.target.value, nameCustom: true })}
               className="mt-2 w-full h-12 px-4 rounded-xl bg-black/20 border border-line2 focus:border-accent/70 outline-none font-display text-xl placeholder:text-faint"
             />
           </label>
+          {googleName && profile.nameCustom && name !== googleName && (
+            <button type="button" onClick={() => setProfile({ ...profile, name: googleName, nameCustom: false })}
+              className="mt-1.5 text-[12.5px] text-accent hover:underline">
+              {t('home.useGoogleName', { name: googleName })}
+            </button>
+          )}
+
+          {me?.picture && (
+            <div className="mt-5 flex items-center gap-3 p-3 rounded-xl border border-line bg-black/10">
+              <Avatar emblem={profile.emblem} photo={photo} size={44} />
+              <div className="flex-1 min-w-0">
+                <Toggle label={t('home.photo')} hint={t('home.photoHint')} checked={profile.usePhoto}
+                  onChange={(usePhoto) => setProfile({ ...profile, usePhoto })} />
+              </div>
+            </div>
+          )}
 
           <fieldset className="mt-5">
             <legend className="eyebrow mb-2">{t('home.yourEmblem')}</legend>
+            {photo && <p className="text-[12px] text-faint -mt-1 mb-2">{t('home.emblemFallback')}</p>}
             <div className="grid grid-cols-6 gap-2">
               {EMBLEMS.map((e) => (
                 <button

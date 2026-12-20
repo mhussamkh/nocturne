@@ -31,16 +31,36 @@ export function Button({
 }
 
 // ── Avatar ──────────────────────────────────────────────────
-export function Avatar({ emblem, size = 40, dim = false, ring }: { emblem: Emblem; size?: number; dim?: boolean; ring?: string }) {
+/** Google asks for a size in the URL (…=s96-c); request a crisp one for this display. */
+function sized(photo: string, px: number) {
+  const want = Math.min(256, Math.ceil(px * 2));
+  return /=s\d+(-c)?$/.test(photo) ? photo.replace(/=s\d+(-c)?$/, `=s${want}-c`) : photo;
+}
+
+/** A player's face: their Google photo when there is one, otherwise their emblem. */
+export function Avatar({ emblem, photo, size = 40, dim = false, ring }: {
+  emblem: Emblem; photo?: string | null; size?: number; dim?: boolean; ring?: string;
+}) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [photo]);
+  const showPhoto = !!photo && !broken;
   return (
     <span
-      className={`grid place-items-center rounded-full border transition ${dim ? 'text-faint' : 'text-accent'}`}
+      className={`relative grid place-items-center rounded-full border overflow-hidden shrink-0 transition ${dim ? 'text-faint' : 'text-accent'}`}
       style={{
         width: size, height: size, borderColor: ring ?? 'var(--line-2)',
         background: 'radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--card-2) 100%, white 6%), var(--card))',
       }}
     >
-      <EmblemIcon emblem={emblem} size={Math.round(size * 0.52)} />
+      {showPhoto ? (
+        <img
+          src={sized(photo, size)} alt="" width={size} height={size} loading="lazy" decoding="async"
+          referrerPolicy="no-referrer" draggable={false} onError={() => setBroken(true)}
+          className={`size-full object-cover ${dim ? 'grayscale opacity-60' : ''}`}
+        />
+      ) : (
+        <EmblemIcon emblem={emblem} size={Math.round(size * 0.52)} />
+      )}
     </span>
   );
 }

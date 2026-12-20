@@ -29,7 +29,7 @@ export class GameHost {
     this.tickMs = opts.tickMs ?? 250;
   }
 
-  static create(code: string, host: { id: string; name: string; emblem: Emblem }, opts?: HostOptions) {
+  static create(code: string, host: { id: string; name: string; emblem: Emblem; photo?: string }, opts?: HostOptions) {
     return new GameHost(createGame(code, host, (opts?.clock ?? Date.now)()), opts);
   }
 
@@ -54,8 +54,8 @@ export class GameHost {
     return r;
   }
 
-  join(id: string, name: string, emblem: Emblem) {
-    const err = addPlayer(this.state, { id, name, emblem, isBot: false }, this.clock());
+  join(id: string, name: string, emblem: Emblem, photo?: string) {
+    const err = addPlayer(this.state, { id, name, emblem, isBot: false, photo }, this.clock());
     this.emitIfChanged();
     return err;
   }

@@ -67,7 +67,7 @@ export function Announcement({ view }: { view: PlayerView }) {
                     <motion.div key={d.id} className="flex flex-col items-center" initial={{ opacity: 0, y: 10, filter: 'grayscale(0)' }}
                       animate={{ opacity: 1, y: 0, filter: 'grayscale(1)' }} transition={{ delay: 0.6 + i * 0.4, duration: 1.2 }}>
                       <span className="relative">
-                        <Avatar emblem={p.emblem} size={64} ring="var(--danger)" />
+                        <Avatar emblem={p.emblem} photo={p.photo} size={64} ring="var(--danger)" />
                         <motion.span className="absolute inset-0 rounded-full" initial={{ boxShadow: '0 0 0 0 var(--danger)' }}
                           animate={{ boxShadow: '0 0 0 18px transparent' }} transition={{ delay: 0.8 + i * 0.4, duration: 1.4 }} />
                       </span>

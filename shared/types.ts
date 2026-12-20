@@ -48,6 +48,7 @@ export interface Player {
   id: string;
   name: string;
   emblem: Emblem;
+  photo?: string; // Google profile photo (set by the server from the signed-in account)
   isBot: boolean;
   connected: boolean;
   alive: boolean;
@@ -234,6 +235,7 @@ export interface PublicPlayer {
   id: string;
   name: string;
   emblem: Emblem;
+  photo: string | null;
   isBot: boolean;
   connected: boolean;
   alive: boolean;

@@ -7,6 +7,8 @@ export type SendResult = { ok: true } | { ok: false; error: string; params?: Par
 export interface Profile {
   name: string;
   emblem: Emblem;
+  /** Show the Google photo to other players (online: the server uses the signed-in account's photo). */
+  usePhoto?: boolean;
 }
 
 /**

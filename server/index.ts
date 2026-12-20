@@ -45,8 +45,8 @@ function broadcast(room: Room) {
   }
 }
 
-function makeRoom(code: string, hostId: string, name: string, emblem: Emblem): Room {
-  const host = GameHost.create(code, { id: hostId, name, emblem });
+function makeRoom(code: string, hostId: string, name: string, emblem: Emblem, photo?: string): Room {
+  const host = GameHost.create(code, { id: hostId, name, emblem, photo });
   const room: Room = { host, tokens: new Map(), owners: new Map(), sockets: new Map(), emptySince: null };
   host.subscribe(() => broadcast(room));
   host.start();
@@ -112,11 +112,24 @@ io.use((socket, next) => {
 
 const ownerOf = (socket: Socket) => (socket.data.user as User | null)?.sub ?? '';
 
+/**
+ * Name and photo come from the signed-in Google account: the name only as the
+ * default (players may type their own), the photo only from Google and only if
+ * the player has not switched it off.
+ */
+function identity(socket: Socket, p: { name?: unknown; usePhoto?: unknown }, fallback: string) {
+  const user = socket.data.user as User | null;
+  const name = asName(p?.name) || user?.given || user?.name || fallback;
+  const photo = p?.usePhoto !== false && user?.picture ? user.picture : undefined;
+  return { name, photo };
+}
+
 io.on('connection', (socket) => {
-  socket.on('create', (p: { name?: unknown; emblem?: unknown }, ack) => {
+  socket.on('create', (p: { name?: unknown; emblem?: unknown; usePhoto?: unknown }, ack) => {
     const code = newCode();
     const id = pid();
-    const room = makeRoom(code, id, asName(p?.name) || 'Host', asEmblem(p?.emblem));
+    const me = identity(socket, p, 'Host');
+    const room = makeRoom(code, id, me.name, asEmblem(p?.emblem), me.photo);
     const t = token();
     room.tokens.set(t, id);
     room.owners.set(id, ownerOf(socket));
@@ -124,11 +137,12 @@ io.on('connection', (socket) => {
     ack?.({ ok: true, code, token: t, playerId: id });
   });
 
-  socket.on('join', (p: { code?: unknown; name?: unknown; emblem?: unknown }, ack) => {
+  socket.on('join', (p: { code?: unknown; name?: unknown; emblem?: unknown; usePhoto?: unknown }, ack) => {
     const room = rooms.get(String(p?.code ?? '').toUpperCase());
     if (!room) return ack?.({ ok: false, error: 'err.noTable' });
     const id = pid();
-    const err = room.host.join(id, asName(p?.name) || 'Stranger', asEmblem(p?.emblem));
+    const me = identity(socket, p, 'Stranger');
+    const err = room.host.join(id, me.name, asEmblem(p?.emblem), me.photo);
     if (err) return ack?.({ ok: false, error: err });
     const t = token();
     room.tokens.set(t, id);
